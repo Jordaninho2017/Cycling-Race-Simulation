@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {individualRanking} from './uci-ranking.mjs';
+const a={eventId:'tdu:stage1',riderId:'r1',points:60};
+const b={eventId:'tdu:stage2',riderId:'r1',points:40};
+const c={eventId:'other:stage1',riderId:'r2',points:80};
+test('accumulates across events and sorts',()=>assert.deepEqual(individualRanking([a,b,c]),[{riderId:'r1',points:100},{riderId:'r2',points:80}]));
+test('rejects duplicate awards',()=>assert.throws(()=>individualRanking([a,a]),/duplicata/));
+test('rejects invalid points',()=>{for(const points of [-1,1.5,NaN])assert.throws(()=>individualRanking([{...a,points}]))});
+test('rejects missing rider or event',()=>{assert.throws(()=>individualRanking([{...a,riderId:''}]));assert.throws(()=>individualRanking([{...a,eventId:''}]))});
+test('repeatable and non-mutating',()=>{const entries=Object.freeze([Object.freeze(a),Object.freeze(b)]);assert.deepEqual(individualRanking(entries),individualRanking(entries))});
+test('empty season',()=>assert.deepEqual(individualRanking([]),[]));
