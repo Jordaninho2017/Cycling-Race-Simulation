@@ -1,0 +1,132 @@
+{
+  "raceId": "tdu-2026",
+  "year": 2026,
+  "status": "partial",
+  "enabled": false,
+  "sources": [
+    "https://www.xoo-cycling.ch/download/roadbooks/roadbook_tour-down-under_2026.pdf#page=7",
+    "https://www.xoo-cycling.ch/download/roadbooks/roadbook_tour-down-under_2026.pdf#page=8",
+    "https://tourdownunder.com.au/blog-articles/your-guide-to-the-2026-santos-tour-down-under-mens-stages"
+  ],
+  "verified": {
+    "bonuses": {
+      "prologue": [],
+      "intermediate": [
+        3,
+        2,
+        1
+      ],
+      "finish": [
+        10,
+        6,
+        4
+      ]
+    },
+    "uciStage": [
+      60,
+      40,
+      30,
+      25,
+      20,
+      15,
+      10,
+      8,
+      5,
+      2
+    ],
+    "uciFinal": [
+      500,
+      400,
+      325,
+      275,
+      225,
+      175,
+      150,
+      125,
+      100,
+      85,
+      70,
+      60,
+      50,
+      40,
+      35,
+      30,
+      30,
+      30,
+      30,
+      30,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      5,
+      5,
+      5,
+      5,
+      5,
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    "uciLeaderPerStage": 10,
+    "gcTieBreak": [
+      "ittFractions",
+      "sumStagePlaces",
+      "lastStagePlace"
+    ],
+    "team": {
+      "count": 3,
+      "stageTieBreak": [
+        "sumPlaces",
+        "bestPlace"
+      ],
+      "gcTieBreak": [
+        "dailyTeamPlaceCounts",
+        "bestIndividualGC"
+      ],
+      "minimumRemaining": 3
+    },
+    "tanunda": {
+      "distance": 120.6,
+      "sprints": 3,
+      "gpmCategories": [
+        3,
+        3,
+        3
+      ]
+    }
+  },
+  "pending": [
+    "jersey point scales",
+    "jersey tie breaks",
+    "integration"
+  ]
+}
