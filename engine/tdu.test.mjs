@@ -36,7 +36,7 @@ test('same projection before and after repair, full history, partial history and
 });
 test('totals from both stages and three passages',()=>{
  const x=run(fixture());
- for(const [k,n] of Object.entries({sprint:167,gpm:33,points:450,teams:450,nations:450}))
+ for(const [k,n] of Object.entries({sprint:201,gpm:30,points:450,teams:450,nations:450}))
   assert.equal(x[k].reduce((s,r)=>s+r.points,0),n);
  assert.equal(x.rec.bonuses.reduce((s,r)=>s+r.bonusCs,0),3800);
  assert.deepEqual(x.consolidated,[]);
@@ -64,4 +64,16 @@ test('nation tie uses best contributor',()=>{
 });
 test('incomplete prologue does not earn points',()=>{
  const a=fixture();delete a.road1;delete a.results[1];assert.deepEqual(run(a).points,[]);
+});
+test('verified scales are required and archive contributes without promoting active results',()=>{
+ const a=fixture();
+ const draft=structuredClone(rules);
+ draft.stages[1].enabled=false;
+ assert.throws(()=>tduTables(a,draft),/validato/);
+ a.riders[0].officialId=123;
+ const season={archive:[{id:'early',uci:{editionKey:'early',season:2026,end:'2026-01-18',entries:[{eventId:'final',riderId:'123',points:30,finalPlace:1}]}}]};
+ const x=tduTables(a,rules,season);
+ assert.equal(x.published.points[0].points,30);
+ assert.equal(x.points[0].points,170);
+ assert.equal(x.cutoff,'2026-01-20');
 });

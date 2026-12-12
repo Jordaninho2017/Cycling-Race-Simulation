@@ -6,7 +6,16 @@
   "sources": [
     "https://www.xoo-cycling.ch/download/roadbooks/roadbook_tour-down-under_2026.pdf#page=7",
     "https://www.xoo-cycling.ch/download/roadbooks/roadbook_tour-down-under_2026.pdf#page=8",
-    "https://tourdownunder.com.au/blog-articles/your-guide-to-the-2026-santos-tour-down-under-mens-stages"
+    "https://tourdownunder.com.au/blog-articles/your-guide-to-the-2026-santos-tour-down-under-mens-stages",
+    "https://tourdownunder.com.au/race/mens/results",
+    "https://iframe.cycling.matsport.com/competition/2026_TDU",
+    "https://api.cycling.matsport.com/competitions/2026_TDU",
+    "https://api.cycling.matsport.com/stages/2026_TDU_STAGE_00",
+    "https://api.cycling.matsport.com/stages/2026_TDU_STAGE_01",
+    "https://api.cycling.matsport.com/stages/2026_TDU_STAGE_02",
+    "https://api.cycling.matsport.com/stages/2026_TDU_STAGE_03",
+    "https://api.cycling.matsport.com/stages/2026_TDU_STAGE_04",
+    "https://api.cycling.matsport.com/stages/2026_TDU_STAGE_05"
   ],
   "verified": {
     "bonuses": {
@@ -122,11 +131,483 @@
         3,
         3
       ]
-    }
+    },
+    "teamsByBibBlock": [
+      "UAE TEAM EMIRATES XRG",
+      "ALPECIN-PREMIER TECH",
+      "BAHRAIN VICTORIOUS",
+      "DECATHLON CMA CGM TEAM",
+      "EF EDUCATION - EASYPOST",
+      "GROUPAMA - FDJ UNITED",
+      "INEOS GRENADIERS",
+      "LIDL-TREK",
+      "LOTTO INTERMARCHÉ",
+      "MOVISTAR TEAM",
+      "NSN CYCLING TEAM",
+      "RED BULL - BORA - HANSGROHE",
+      "SOUDAL QUICK-STEP",
+      "TEAM JAYCO ALULA",
+      "TEAM PICNIC POSTNL",
+      "TEAM VISMA | LEASE A BIKE",
+      "UNO-X MOBILITY",
+      "XDS ASTANA TEAM",
+      "TUDOR PRO CYCLING TEAM",
+      "ARA AUSTRALIAN CYCLING TEAM"
+    ],
+    "youngBibs": [
+      14,
+      22,
+      26,
+      32,
+      35,
+      47,
+      51,
+      54,
+      93,
+      116,
+      123,
+      134,
+      145,
+      151,
+      155,
+      156,
+      157,
+      166,
+      197
+    ],
+    "stages": [
+      {
+        "stage": 0,
+        "distance": 3.6,
+        "events": [
+          {
+            "km": 3.6,
+            "kind": "finish",
+            "category": "",
+            "points": []
+          }
+        ]
+      },
+      {
+        "stage": 1,
+        "distance": 120.6,
+        "events": [
+          {
+            "km": 10.8,
+            "kind": "sprint",
+            "category": "",
+            "points": [
+              3,
+              2,
+              1
+            ]
+          },
+          {
+            "km": 44.3,
+            "kind": "gpm",
+            "category": "3",
+            "points": [
+              5,
+              3,
+              2
+            ]
+          },
+          {
+            "km": 68.2,
+            "kind": "sprint",
+            "category": "",
+            "points": [
+              3,
+              2,
+              1
+            ]
+          },
+          {
+            "km": 75.8,
+            "kind": "gpm",
+            "category": "3",
+            "points": [
+              5,
+              3,
+              2
+            ]
+          },
+          {
+            "km": 99.7,
+            "kind": "sprint",
+            "category": "",
+            "points": [
+              3,
+              2,
+              1
+            ]
+          },
+          {
+            "km": 107.3,
+            "kind": "gpm",
+            "category": "3",
+            "points": [
+              5,
+              3,
+              2
+            ]
+          },
+          {
+            "km": 120.6,
+            "kind": "finish",
+            "category": "",
+            "points": [
+              30,
+              25,
+              22,
+              19,
+              17,
+              15,
+              13,
+              11,
+              9,
+              7,
+              5,
+              4,
+              3,
+              2,
+              1
+            ]
+          }
+        ],
+        "status": "validated",
+        "enabled": true
+      },
+      {
+        "stage": 2,
+        "distance": 148.1,
+        "events": [
+          {
+            "km": 10,
+            "kind": "gpm",
+            "category": "2",
+            "points": [
+              7,
+              5,
+              3,
+              1
+            ]
+          },
+          {
+            "km": 49.4,
+            "kind": "sprint",
+            "category": "",
+            "points": [
+              3,
+              2,
+              1
+            ]
+          },
+          {
+            "km": 74.5,
+            "kind": "gpm",
+            "category": "1",
+            "points": [
+              10,
+              6,
+              4,
+              2,
+              1
+            ]
+          },
+          {
+            "km": 87.4,
+            "kind": "sprint",
+            "category": "",
+            "points": [
+              3,
+              2,
+              1
+            ]
+          },
+          {
+            "km": 135.2,
+            "kind": "gpm",
+            "category": "1",
+            "points": [
+              10,
+              6,
+              4,
+              2,
+              1
+            ]
+          },
+          {
+            "km": 148.1,
+            "kind": "finish",
+            "category": "",
+            "points": [
+              20,
+              17,
+              15,
+              13,
+              11,
+              10,
+              9,
+              8,
+              7,
+              6,
+              5,
+              4,
+              3,
+              2,
+              1
+            ]
+          }
+        ]
+      },
+      {
+        "stage": 3,
+        "distance": 140.8,
+        "events": [
+          {
+            "km": 32.2,
+            "kind": "gpm",
+            "category": "1",
+            "points": [
+              10,
+              6,
+              4,
+              2,
+              1
+            ]
+          },
+          {
+            "km": 57.8,
+            "kind": "sprint",
+            "category": "",
+            "points": [
+              3,
+              2,
+              1
+            ]
+          },
+          {
+            "km": 100.4,
+            "kind": "sprint",
+            "category": "",
+            "points": [
+              3,
+              2,
+              1
+            ]
+          },
+          {
+            "km": 116.4,
+            "kind": "gpm",
+            "category": "3",
+            "points": [
+              5,
+              3,
+              2
+            ]
+          },
+          {
+            "km": 140.8,
+            "kind": "finish",
+            "category": "",
+            "points": [
+              30,
+              25,
+              22,
+              19,
+              17,
+              15,
+              13,
+              11,
+              9,
+              7,
+              5,
+              4,
+              3,
+              2,
+              1
+            ]
+          }
+        ]
+      },
+      {
+        "stage": 4,
+        "distance": 130.8,
+        "events": [
+          {
+            "km": 13.2,
+            "kind": "gpm",
+            "category": "1",
+            "points": [
+              10,
+              6,
+              4,
+              2,
+              1
+            ]
+          },
+          {
+            "km": 46.8,
+            "kind": "gpm",
+            "category": "3",
+            "points": [
+              5,
+              3,
+              2
+            ]
+          },
+          {
+            "km": 65.4,
+            "kind": "sprint",
+            "category": "",
+            "points": [
+              3,
+              2,
+              1
+            ]
+          },
+          {
+            "km": 88.8,
+            "kind": "gpm",
+            "category": "3",
+            "points": [
+              5,
+              3,
+              2
+            ]
+          },
+          {
+            "km": 107.4,
+            "kind": "sprint",
+            "category": "",
+            "points": [
+              3,
+              2,
+              1
+            ]
+          },
+          {
+            "km": 130.8,
+            "kind": "finish",
+            "category": "",
+            "points": [
+              20,
+              17,
+              15,
+              13,
+              11,
+              10,
+              9,
+              8,
+              7,
+              6,
+              5,
+              4,
+              3,
+              2,
+              1
+            ]
+          }
+        ]
+      },
+      {
+        "stage": 5,
+        "distance": 169.8,
+        "events": [
+          {
+            "km": 20.8,
+            "kind": "gpm",
+            "category": "2",
+            "points": [
+              7,
+              5,
+              3,
+              1
+            ]
+          },
+          {
+            "km": 45.1,
+            "kind": "sprint",
+            "category": "",
+            "points": [
+              3,
+              2,
+              1
+            ]
+          },
+          {
+            "km": 63.4,
+            "kind": "gpm",
+            "category": "2",
+            "points": [
+              7,
+              5,
+              3,
+              1
+            ]
+          },
+          {
+            "km": 105.9,
+            "kind": "gpm",
+            "category": "2",
+            "points": [
+              7,
+              5,
+              3,
+              1
+            ]
+          },
+          {
+            "km": 130.3,
+            "kind": "sprint",
+            "category": "",
+            "points": [
+              3,
+              2,
+              1
+            ]
+          },
+          {
+            "km": 148.5,
+            "kind": "gpm",
+            "category": "2",
+            "points": [
+              7,
+              5,
+              3,
+              1
+            ]
+          },
+          {
+            "km": 169.8,
+            "kind": "finish",
+            "category": "",
+            "points": [
+              30,
+              25,
+              22,
+              19,
+              17,
+              15,
+              13,
+              11,
+              9,
+              7,
+              5,
+              4,
+              3,
+              2,
+              1
+            ]
+          }
+        ]
+      }
+    ]
   },
   "pending": [
-    "jersey point scales",
-    "jersey tie breaks",
-    "integration"
+    "integration after Tanunda",
+    "weekly UCI rankings",
+    "stage-specific exceptions in technical guide"
   ]
 }

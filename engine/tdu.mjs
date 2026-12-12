@@ -1,6 +1,7 @@
-import {recoverTanunda,legacyFinish} from './tanunda-recovery.mjs';
-import {seasonRanking} from './uci-season.mjs';
-import {collectiveRanking} from './uci-collective.mjs';
+import {calculateAwards} from './awards.mjs';
+import {recoverTanunda} from './tanunda-recovery.mjs';
+import {uciCalendar} from './uci-calendar.mjs';
+
 
 export function teamTimes(stages,gc){
  const teams=new Map();
@@ -25,7 +26,7 @@ export function teamTimes(stages,gc){
   return a.best-b.best;
  });
 }
-export function tduTables(a,rules){
+export function tduTables(a,rules,season={}){
  const pro=a?.id==='tdu-2026'?a.riders.filter(r=>Number.isFinite(a.results?.[r.bib]?.seconds))
   .map(r=>({...r,seconds:a.results[r.bib].seconds})).sort((x,y)=>x.seconds-y.seconds||x.bib-y.bib):[];
  const complete=!!pro.length&&pro.length===a.riders.length;
@@ -34,32 +35,51 @@ export function tduTables(a,rules){
  const byBib=new Map(pro.map(r=>[r.bib,r]));
  // Only the 2026 TDU start list uses these bib blocks. Keep contract teams for UCI.
  const originalField=pro.length===140&&pro.every(r=>Number.isInteger(r.bib)&&r.bib>0&&r.bib<=197&&r.bib%10>=1&&r.bib%10<=7)&&byBib.size===140;
- const raceTeam=r=>!originalField?r.team:r.bib===171?byBib.get(172)?.team:r.bib===183?byBib.get(181)?.team:r.bib>=191&&r.bib<=197?'Australia (191–197)':r.team;
+ if(originalField)for(const r of pro){
+  r.club=r.team;
+  r.team=rules.teamsByBibBlock[Math.floor(r.bib/10)];
+  r.young=rules.youngBibs.includes(r.bib);
+ }
  const rows=road?rec.rows.map(r=>({...byBib.get(r.bib),seconds:r.gapCs/100,bonus:(rec.bonuses.find(x=>x.bib===r.bib)?.bonusCs??0)/100})):pro;
  const stages=[pro.map(r=>({...r,time:Math.floor(r.seconds)*100}))];
  if(road)stages.push(rec.stages[1].results.map(r=>({...byBib.get(r.bib),time:r.gapCs})));
- const entries=[],roster=pro.map(r=>({riderId:String(r.bib),teamId:r.team,nationId:r.country}));
- const credit=(eventId,bib,points)=>entries.push({raceId:a.id,eventId,riderId:String(bib),points});
+ const riderId=r=>String(r.officialId??r.firstcycling_id??('bib-'+r.bib));
+ const people=new Map();
+ for(const r of [...(season.riders??[]),...pro]){
+  if(!r.firstcycling_id&&!r.bib)continue;
+  people.set(riderId(r),{riderId:riderId(r),name:r.name,team:r.club??r.team,country:r.country,teamId:r.club??r.team,nationId:r.country});
+ }
+ const entries=[];
+ const credit=(eventId,bib,points)=>entries.push({raceId:a.id,eventId,riderId:riderId(byBib.get(bib)),points});
  if(complete)stages.forEach((stage,i)=>{
   stage.slice(0,rules.uciStage.length).forEach(({bib},j)=>credit('stage'+i,bib,rules.uciStage[j]));
   credit('leader'+i,i?rows[0].bib:pro[0].bib,rules.uciLeaderPerStage);
  });
- const rankings=seasonRanking(entries,complete?[{id:a.id,status:'active'}]:[]);
- const collective=(field,limit)=>collectiveRanking(entries,roster,{field,limit});
- function jersey(events,scale,sprint){
-  if(!events)return [];
-  const scores=rows.map(({bib,name,team},gc)=>({bib,name,team,gc,points:0,wins:0,stageWins:0}));
-  const map=new Map(scores.map(r=>[r.bib,r]));
-  for(const ids of events)ids.forEach((bib,j)=>{
-   const r=map.get(bib);r.points+=scale[j];if(!j)r.wins++;
-  });
-  if(sprint)stages.forEach((stage,i)=>{
-   map.get(stage[0].bib).stageWins++;
-   if(i)stage.slice(0,legacyFinish.length).forEach(({bib},j)=>map.get(bib).points+=legacyFinish[j]);
-  });
+ const archive=(season.archive??[]).filter(r=>r.uci).map(r=>({...r.uci,id:r.id}));
+ const active=complete?{id:a.id,editionKey:'tdu',season:2026,entries}:null;
+ const asOf=a?.id==='tdu-2026'?(road?'2026-01-21':'2026-01-20'):season.rankingDate??'2026-01-01';
+ const calendar=uciCalendar(archive,active,[...people.values()],asOf);
+ const tanunda=rules.stages[1];
+ const scales=Object.fromEntries(tanunda.events.map(e=>[e.kind,e.points]));
+ const events=[];
+ if(road){
+  rec.podiums.forEach((order,i)=>events.push({id:'s'+i,type:'sprint',order}));
+  rec.climbs?.forEach((order,i)=>events.push({id:'g'+i,type:'gpm',order}));
+  events.push({id:'a',type:'finish',order:stages[1].map(r=>r.bib)});
+ }
+ const totals=calculateAwards(events,{...tanunda,events:{
+  sprint:{sprint:scales.sprint},gpm:{gpm:scales.gpm},finish:{sprint:scales.finish.slice(0,rows.length)}
+ }});
+ function jersey(passages,key){
+  if(!passages)return [];
+  const scores=rows.map(({bib,name,team},gc)=>({
+   bib,name,team,gc,points:totals.find(t=>t.bib===bib)?.[key]??0,
+   wins:passages.filter(order=>order[0]===bib).length,
+   stageWins:key==='sprint'?stages.filter(stage=>stage[0].bib===bib).length:0
+  }));
   return scores.filter(r=>r.points).sort((x,y)=>y.points-x.points||y.stageWins-x.stageWins||y.wins-x.wins||x.gc-y.gc);
  }
- return {originalField,rows,road,complete,rec,points:rankings.provisional.map(r=>({...byBib.get(Number(r.riderId)),points:r.points})),
-  consolidated:rankings.consolidated,teams:collective('teamId',20),nations:collective('nationId',8),
-  raceTeams:complete?teamTimes(stages.map(day=>day.map(r=>({...r,team:raceTeam(r)}))),rows.map(r=>({...r,team:raceTeam(r)}))):[],sprint:jersey(rec?.podiums,[5,3,1],true),gpm:jersey(rec?.climbs,[5,3,2,1],false)};
+ return {originalField,scales,rows,road,complete,rec,...calendar.provisional,
+  published:calendar.published,cutoff:calendar.cutoff,consolidated:calendar.published.points,
+  raceTeams:complete?teamTimes(stages,rows):[],sprint:jersey(rec?.podiums,'sprint'),gpm:jersey(rec?.climbs,'gpm')};
 }
