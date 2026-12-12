@@ -21,5 +21,22 @@ Con Chromium e Playwright per Python, dalla radice del repository con la storia 
 Dopo il ripristino selezionare **Continua stagione**, poi **Inizia tappa 2**. Una volta estratto il mazzo, Continua stagione riprende la fase salvata. Il campo road2 è separato da road1. La generale resta quella di Tanunda finché non vengono confermati tutti i distacchi finali.
 
 - [Matsport, tappa 2](https://api.cycling.matsport.com/stages/2026_TDU_STAGE_02) per profilo campionato ogni 500 metri, passaggi e punti. La guida dell'organizzatore indica Norton Summit (10 km) e Corkscrew Road (2,4 km per ciascun passaggio). Le salite usano MM e MTN. Il resto usa FLA per i calcoli CRS.
-- Scelte di simulazione sul modello della prima tappa: fuga HIL su 40 carte, stamina iniziale da scheda, mazzo collina con arrivo piano, 14 carte evento ogni 10 km e rifornimenti leggeri ai km 25, 45, 65, 85, 105, 125. Il GPM al km 10 segue la carta allo stesso km. Il profilo grafico non impone altri cambi di terreno.
+- Scelte di simulazione sul modello della prima tappa: fuga HIL su 40 carte, stamina iniziale da scheda, mazzo 5 di media montagna con arrivo in salita, 14 carte evento ogni 10 km e rifornimenti leggeri ai km 25, 45, 65, 85, 105, 125. Il GPM al km 10 segue la carta allo stesso km. Il profilo grafico non impone altri cambi di terreno.
 - Il test browser usa una copia temporanea, dadi di prova e carte neutre per il percorso completo. Controlla la ripresa durante un D10, l'export, il ripristino finale, la stampa e l'invarianza delle prime due frazioni. Non copre tutte le combinazioni delle cento carte.
+
+## V3.56.2 · Carte D100
+
+Ogni numero indica quante posizioni su 100 sono riservate alla famiglia. Le frequenze MM sono scelte di gioco intermedie fra collina e alta montagna a parità di finale. Le sei distribuzioni precedenti sono conservate.
+
+| Tipo | Incidenti e guasti | Crisi | Attacchi | Selezioni | Tattica | Ricongiungimenti e inseguimenti | Meteo | Stabilità |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 Pianura |6|4|12|2|20|35|5|16|
+| 2 HIL/FLA |8|10|25|15|15|15|7|5|
+| 3 HIL/HIL |8|10|25|20|10|15|7|5|
+| 4 MM/FLA |7|12|23|23|12|15|5|3|
+| 5 MM/MM |7|12|25|28|8|12|5|3|
+| 6 MTN/FLA |5|15|20|30|10|15|3|2|
+| 7 MTN/MTN |5|15|25|35|5|10|3|2|
+| 8 Pavé |20|10|20|25|5|15|5|0|
+
+Uraidla usa il tipo 5 per le nuove estrazioni. La guida ufficiale descrive una curva e uno strappo finale. La volata usa 60% MM, 20% SPR e 20% ACC prima di penalità STA e D10. Le carte già estratte e le volate iniziate con la versione precedente mantengono le regole originarie. Restano invariati i GPM di prima categoria su MTN e gli sprint intermedi.

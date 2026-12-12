@@ -95,6 +95,7 @@ with sync_playwright() as pw:
     page.reload()
     page.evaluate("seasonContinue()")
     assert page.evaluate("s.km===10&&s.pendingEvent.roll===null")
+    assert page.evaluate("officialDeck(s,s.pendingEvent)===4")
     page.evaluate("setEventRoll(100);crsOfficialEventApply();advance()")
     page.evaluate("""()=>{
         const i=s.groups.flat().find(i=>!s.pendingGpm.autoRolls?.[i]);
@@ -121,6 +122,7 @@ with sync_playwright() as pw:
             crsOfficialEventApply();
           }else if(s.pendingGpm){
             const q=s.pendingGpm;
+            if(q.finish&&flyingWeights(q).MM!==0.6)throw Error("MM finish");
             for(const i of s.groups.flat())q.rolls[i]??=i%10+1;
             advance();
           }else if(s.pendingGap){
