@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {generalClassification as gc} from './classifications.mjs';
+const stages=[{id:'prologue',results:[500,0,300,800].map((gapCs,i)=>({bib:i+1,gapCs}))},{id:'tanunda',results:[0,200,0,1900].map((gapCs,i)=>({bib:i+1,gapCs,bonusCs:[1000,600,400,0][i]}))}];
+test('cumulative gaps and bonuses',()=>assert.deepEqual(gc(stages).map(r=>[r.bib,r.gapCs]),[[1,0],[2,100],[3,400],[4,3200]]));
+test('repeatable without mutating input',()=>{const before=JSON.stringify(stages);assert.deepEqual(gc(stages),gc(stages));assert.equal(JSON.stringify(stages),before)});
+test('duplicate stage rejected',()=>assert.throws(()=>gc([stages[0],stages[0]])));
+test('duplicate rider rejected',()=>assert.throws(()=>gc([{id:'x',results:[stages[0].results[0],stages[0].results[0]]}])));
+test('centiseconds preserved',()=>assert.equal(gc([{id:'x',results:[{bib:1,gapCs:0},{bib:2,gapCs:1}]}])[1].gapCs,1));
+test('negative gap rejected',()=>assert.throws(()=>gc([{id:'x',results:[{bib:1,gapCs:-1}]}])));
