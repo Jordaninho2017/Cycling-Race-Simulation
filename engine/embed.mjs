@@ -2,7 +2,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const rules=JSON.parse(read('../rules/tdu-2026-verified.json')).verified;
 rules.stages=rules.stages.slice(0,3);
-const modules=['group-draw','awards','classifications','tanunda-recovery','uci-ranking','uci-collective','uci-calendar','uraidla','tdu'];
+const modules=['gpm-steps','group-draw','awards','classifications','tanunda-recovery','uci-ranking','uci-collective','uci-calendar','uraidla','tdu'];
 const code=modules.map(m=>read(m+'.mjs').replace(/^import .*$/gm,'').replace(/^export /gm,'')).join('\n');
 const file=new URL('../Cycling_Race_Simulation_V1.html',import.meta.url);
 const html=readFileSync(file,'utf8');

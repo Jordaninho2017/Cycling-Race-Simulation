@@ -134,6 +134,9 @@ with sync_playwright() as pw:
             if(q.finish&&flyingWeights(q).MM!==0.6)throw Error("MM finish");
             for(const i of s.groups.flat())q.rolls[i]??=i%10+1;
             advance();
+            let remaining=1200;
+            while(s.pendingGpm?.step!=null&&--remaining)gpmMove(s.pendingGpm.step,1);
+            if(!remaining)throw Error("GPM sequence stalled");
           }else if(s.pendingGap){
             while(s.pendingGap){
               setGapDie(30);advance();setGapDie(22);advance();

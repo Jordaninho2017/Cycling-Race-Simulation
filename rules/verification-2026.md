@@ -46,3 +46,11 @@ Uraidla usa il tipo 5 per le nuove estrazioni. La guida ufficiale descrive una c
 Una nuova carta con bersaglio variabile richiede un D100 fisico o virtuale. Ogni gruppo idoneo riceve 90/n + 10 × ciclisti del gruppo / totale idonei punti percentuali. Si arrotonda con il metodo dei maggiori resti, in ordine di corsa a parità di resto. Oltre 100 gruppi si combinano due D100 per mantenere tutti estraibili. Il risultato resta in attesa di CONTINUA anche dopo la riapertura.
 
 Attacchi, selezioni, protezione e vento laterale richiedono almeno due corridori. Cadute, crisi fisica e guasti includono gli isolati. Per l'inseguimento si esclude la testa. Le carte con bersaglio prefissato o generale conservano le proprie regole. La verifica delle caratteristiche avviene nel gruppo estratto, senza ripescaggio. Le carte già estratte nelle versioni precedenti restano con il criterio originale. Il laboratorio isolato mantiene le sue prove precedenti.
+
+## V3.56.4 · Selezione GPM passo per passo
+
+Dopo i D10, premere **Esamina selezione GPM**. Per ogni gruppo vengono mostrati il migliore, la differenza di punteggio e i nomi per fascia. Aprire il nome per leggere il calcolo. Dopo il riepilogo provvisorio ogni confronto mostra chi insegue, chi è davanti, i due migliori e la soglia per rientrare. I ricongiungimenti consecutivi precedono la nuova selezione, come nella V3.56.3.
+
+**Continua** mostra un passaggio alla volta. **Indietro** permette di rileggerlo fino alla conferma finale. La posizione è salvata in pendingGpm.step. Il motore ricostruisce i passaggi usando i dadi registrati. I gruppi di gara, il registro e i punti cambiano soltanto con la conferma finale. I GPM già chiusi restano invariati. I lanci automatici dei gruppi arretrati e degli isolati seguono le regole precedenti.
+
+Per confrontare il risultato con la versione precedente usare `python tests/gpm_browser.py backup-in-attesa.json versione-3.56.3.html` su una copia del salvataggio di Corkscrew Road con tutti i D10 registrati.
