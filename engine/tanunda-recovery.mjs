@@ -1,20 +1,70 @@
 import {generalClassification} from './classifications.mjs';
+
+// The saved scales are evidence for reconciliation, not official jersey rules.
+export const legacyFinish=[25,20,16,13,11,10,9,8,7,6,5,4,3,2,1];
+function reconcile(e,key,kms,scale,finish){
+ const residual=e.r.map(r=>r[key]), found=new Map();
+ const fail=()=>{throw Error('Storico non riconciliato: '+key)};
+ if(residual.some(n=>!Number.isSafeInteger(n)||n<0))fail();
+ e.results.slice(0,finish.length).forEach(({i},j)=>residual[i]-=finish[j]);
+ const accept=(km,ids)=>{
+  if(!kms.includes(km)||ids.length!==scale.length||new Set(ids).size!==ids.length||
+     ids.some(i=>!Number.isInteger(i)||!e.r[i]))fail();
+  if(found.has(km)){
+   if(found.get(km).join()!==ids.join())fail();
+   return;
+  }
+  found.set(km,ids);
+  ids.forEach((i,j)=>residual[i]-=scale[j]);
+ };
+ for(const h of e.sprintHistory??[]){
+  if(key==='pts'?h.title!=='Traguardo volante':!h.title.startsWith('GPM ·'))continue;
+  if(found.has(h.km)||h.rows.some((r,j)=>r.points!==scale[j]))fail();
+  accept(h.km,h.rows.map(x=>x.i));
+ }
+ // The application prepends log lines. Sprint summaries have no km.
+ const logs=e.logs??[];
+ const summaries=logs.filter(l=>/^Traguardo volante · .* [0-9]+ pt \| /.test(l)).reverse();
+ const index=name=>{
+  const matches=e.r.flatMap((r,i)=>r.name===name?[i]:[]);
+  return matches.length===1?matches[0]:-1;
+ };
+ if(key==='pts'&&summaries.length===kms.length)summaries.forEach((line,j)=>{
+  const ids=line.slice('Traguardo volante · '.length).split(' | ').map((part,k)=>{
+   const suffix=' '+scale[k]+' pt';
+   return part.endsWith(suffix)?index(part.slice(0,-suffix.length)):-1;
+  });
+  if(!ids.includes(-1))accept(kms[j],ids);
+ });
+ if(key==='gpm')for(const line of logs){
+  const m=line.match(/^Regola 29 · GPM km ([\d.]+) · .*? · (1\. .*)$/);
+  if(!m)continue;
+  const ids=m[2].split(' | ').map(part=>index(part.split(' · ')[0].slice(3)));
+  if(!ids.includes(-1))accept(Number(m[1]),ids);
+ }
+ const missing=kms.filter(k=>!found.has(k));
+ if(missing.length===1)accept(missing[0],scale.map(p=>residual.indexOf(p)));
+ if(found.size!==kms.length||residual.some(n=>n!==0))fail();
+ return kms.map(k=>found.get(k).map(i=>e.r[i].bib));
+}
 export function recoverTanunda(a){
  const e=a.road1.engine;
- if(!e.done||e.km!==120.6||e.results.length!==a.riders.length)throw Error('Tappa incompleta');
- const known=e.sprintHistory.filter(h=>h.title==='Traguardo volante');
- const residual=e.r.map(r=>r.pts);
- if(e.finishPointsV354)e.results.slice(0,15).forEach((r,j)=>residual[r.i]-=[25,20,16,13,11,10,9,8,7,6,5,4,3,2,1][j]);
- for(const h of known)for(const r of h.rows)residual[r.i]-=r.points;
- if(known.length!==2||known.map(h=>h.km).sort((a,b)=>a-b).join(',')!=='68.2,99.7'||residual.filter(x=>x!==0).sort((a,b)=>b-a).join(',')!=='5,3,1')throw Error('Storico sprint non riconciliato');
- const podiums=[[5,3,1].map(p=>residual.indexOf(p)),...known.map(h=>h.rows.slice(0,3).map(r=>r.i))];
- const bonus=e.r.map(()=>0);
- for(const p of podiums)p.forEach((i,j)=>bonus[i]+=[300,200,100][j]);
- e.results.slice(0,3).forEach((r,j)=>bonus[r.i]+=[1000,600,400][j]);
- if(bonus.reduce((a,b)=>a+b,0)!==3800)throw Error('Abbuoni non riconciliati');
+ const roster=new Set(a.riders.map(r=>r.bib));
+ if(!e.done||e.km!==120.6||e.results.length!==a.riders.length||e.r.length!==e.results.length||
+    new Set(e.results.map(r=>r.i)).size!==e.r.length||new Set(e.r.map(r=>r.bib)).size!==e.r.length||
+    e.results.some(({i,time},j)=>!Number.isInteger(i)||!roster.has(e.r[i]?.bib)||!Number.isFinite(time)||time<0||(j&&time<e.results[j-1].time)))throw Error('Arrivo non valido');
+ const finals=(e.sprintHistory??[]).filter(h=>h.title==='Arrivo finale');
+ if(finals.length>1||finals.some(h=>h.rows.length!==e.results.length||h.rows.some((r,j)=>r.i!==e.results[j].i)))throw Error('Ordine di arrivo incoerente');
+ const podiums=reconcile(e,'pts',[10.8,68.2,99.7],[5,3,1],e.finishPointsV354?legacyFinish:[]);
+ const climbs=e.r.every(r=>r.gpm===undefined)?null:reconcile(e,'gpm',[44.3,75.8,107.3],[5,3,2,1],e.finishPointsV354?[]:[20,15,12,10,8,6,4,2]);
+ const bonus=new Map();
+ const add=(bib,n)=>bonus.set(bib,(bonus.get(bib)||0)+n);
+ for(const p of podiums)p.forEach((bib,j)=>add(bib,[300,200,100][j]));
+ e.results.slice(0,3).forEach(({i},j)=>add(e.r[i].bib,[1000,600,400][j]));
  const first=a.riders.map(r=>({bib:r.bib,seconds:a.results[r.bib]?.seconds}));
- if(first.some(r=>!Number.isFinite(r.seconds)))throw Error('Prologo incompleto');
- const min=Math.min(...first.map(r=>r.seconds));
- const rows=generalClassification([{id:'prologue',results:first.map(r=>({bib:r.bib,gapCs:Math.round((r.seconds-min)*100)}))},{id:'tanunda',results:e.results.map(r=>({bib:e.r[r.i].bib,gapCs:Math.round(r.time*100),bonusCs:bonus[r.i]}))}]);
- return {provisional:true,rows,bonuses:e.r.map((r,i)=>({bib:r.bib,bonusCs:bonus[i]})).filter(r=>r.bonusCs),podiums:podiums.map(p=>p.map(i=>e.r[i].bib))};
+ if(first.some(r=>!Number.isFinite(r.seconds)||r.seconds<0))throw Error('Prologo incompleto');
+ first.sort((x,y)=>x.seconds-y.seconds||x.bib-y.bib);
+ const stages=[{id:'prologue',results:first.map(r=>({bib:r.bib,gapCs:Math.floor(r.seconds)*100,fraction:Math.round(r.seconds*100)%100}))},
+ {id:'tanunda',results:e.results.map(({i,time})=>({bib:e.r[i].bib,gapCs:Math.round(time*100),bonusCs:bonus.get(e.r[i].bib)||0}))}];
+ return {provisional:true,rows:generalClassification(stages),bonuses:[...bonus].map(([bib,bonusCs])=>({bib,bonusCs})),podiums,climbs,stages};
 }

@@ -15,5 +15,5 @@ export function collectiveRanking(entries, roster, {field, limit}){
  return [...groups].map(([id,rows])=>{
   const contributors=rows.slice(0,limit);
   return {id,points:contributors.reduce((s,r)=>s+r.points,0),contributors};
- }).sort((a,b)=>b.points-a.points||a.id.localeCompare(b.id));
+ }).sort((a,b)=>b.points-a.points||(field==='nationId'?b.contributors[0].points-a.contributors[0].points:0)||a.id.localeCompare(b.id));
 }

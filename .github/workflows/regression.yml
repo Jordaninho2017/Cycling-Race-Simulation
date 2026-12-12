@@ -14,3 +14,4 @@ jobs:
         with:
           node-version: '22'
       - run: node --test engine/*.test.mjs
+      - run: node engine/embed.mjs

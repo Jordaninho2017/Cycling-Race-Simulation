@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {tduTables,teamTimes} from './tdu.mjs';
+import {generalClassification} from './classifications.mjs';
+import {collectiveRanking} from './uci-collective.mjs';
+import {legacyFinish} from './tanunda-recovery.mjs';
+import './embed.mjs';
+const rules=JSON.parse(readFileSync(new URL('../rules/tdu-2026-verified.json',import.meta.url))).verified;
+function fixture(repaired=true){
+ const riders=Array.from({length:15},(_,i)=>({bib:i+1,name:'R'+i,team:'T'+(i%3),country:'N'+(i%2)}));
+ const r=riders.map((x,i)=>({...x,energy:65,pts:repaired?legacyFinish[i]:0,gpm:repaired?0:([20,15,12,10,8,6,4,2][i]??0)}));
+ const e={done:true,km:120.6,r,finishPointsV354:repaired,results:r.map((_,i)=>({i,time:i})),sprintHistory:[],logs:[]};
+ for(const [key,kms,scale,title] of [['pts',[10.8,68.2,99.7],[5,3,1],'Traguardo volante'],['gpm',[44.3,75.8,107.3],[5,3,2,1],'GPM · categoria 3']]){
+  kms.forEach((km,j)=>{
+   const rows=scale.map((points,k)=>{const i=j*4+k;r[i][key]+=points;return {i,points}});
+   e.sprintHistory.push({km,rows,title});
+   if(key==='pts')e.logs.unshift(title+' · '+rows.map(x=>r[x.i].name+' '+x.points+' pt').join(' | '));
+   else e.logs.unshift('Regola 29 · GPM km '+km+' · stesso D10 · '+rows.map((x,k)=>(k+1)+'. '+r[x.i].name+' · formula · '+x.points+' punti GPM').join(' | '));
+  });
+ }
+ return {id:'tdu-2026',riders,results:Object.fromEntries(riders.map(r=>[r.bib,{seconds:200+r.bib}])),road1:{engine:e}};
+}
+const run=a=>tduTables(a,rules);
+test('same projection before and after repair, full history, partial history and log only',()=>{
+ const expected=run(fixture());
+ for(const repaired of [true,false]){
+  const a=fixture(repaired),e=a.road1.engine;
+  for(const n of [6,4,0]){
+   e.sprintHistory=e.sprintHistory.filter(h=>n===6||n===4&&h.km>45);
+   const before=JSON.stringify(a);
+   assert.deepEqual(run(a),expected);assert.deepEqual(run(a),expected);
+   assert.equal(JSON.stringify(a),before);
+  }
+ }
+});
+test('totals from both stages and three passages',()=>{
+ const x=run(fixture());
+ for(const [k,n] of Object.entries({sprint:167,gpm:33,points:450,teams:450,nations:450}))
+  assert.equal(x[k].reduce((s,r)=>s+r.points,0),n);
+ assert.equal(x.rec.bonuses.reduce((s,r)=>s+r.bonusCs,0),3800);
+ assert.deepEqual(x.consolidated,[]);
+});
+test('ambiguous climbs, contradictory logs, duplicate finish fail closed',()=>{
+ for(const change of [e=>{e.logs=[];e.sprintHistory=e.sprintHistory.slice(0,3)},e=>e.logs[0]=e.logs[0].replace('R8','R0'),e=>e.results[1].i=0]){
+  const a=fixture();change(a.road1.engine);assert.throws(()=>run(a));
+ }
+});
+test('GC fractions precede places, then last stage',()=>{
+ const results=[{bib:1,gapCs:0},{bib:2,gapCs:0}];
+ const stages=[{id:'p',results},{id:'s',results:[...results].reverse()}];
+ assert.equal(generalClassification(stages)[0].bib,2);
+ results[1].fraction=1;assert.equal(generalClassification(stages)[0].bib,1);
+});
+test('daily podiums accumulated without sorting away chronology',()=>{
+ const day='ABBBAAC'.split('').map(team=>({team,time:0}));
+ const x=teamTimes([day,day],day);
+ assert.deepEqual(x.map(r=>r.team),['B','A']);
+});
+test('nation tie uses best contributor',()=>{
+ const entries=[5,5,10].map((points,i)=>({riderId:String(i),eventId:'p',points}));
+ const roster=entries.map(({riderId},i)=>({riderId,nationId:i<2?'A':'B'}));
+ assert.equal(collectiveRanking(entries,roster,{field:'nationId',limit:8})[0].id,'B');
+});
+test('incomplete prologue does not earn points',()=>{
+ const a=fixture();delete a.road1;delete a.results[1];assert.deepEqual(run(a).points,[]);
+});

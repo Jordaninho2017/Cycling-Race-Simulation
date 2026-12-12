@@ -131,7 +131,7 @@ async function rollArena(i=null){if(diceBusy||s.pendingGpm?.reviewRider!=null||s
 $('diceKind').value='D10';buildDice();const originalAdvance=advance;advance=function(){originalAdvance();autoSave()};try{const saved=localStorage.getItem('crs-2026-isolated-lab');if(saved){const candidate=JSON.parse(saved);if(candidate&&Array.isArray(candidate.r)&&candidate.r.length===base.length&&Array.isArray(candidate.groups)&&Number.isFinite(candidate.km)&&Number.isInteger(candidate.index)){s=candidate;s.staKm??=s.km;s.staAudit??=[];s.attackers??=[];$('autoStatus').textContent='Corsa ripristinata · km '+s.km}}}catch(e){$('autoStatus').textContent='Impossibile ripristinare il salvataggio'}render();
 function seasonRead(){let raw=localStorage.getItem('crs-official-2026');if(!raw)return {schema:1,year:2026,riders:base,archive:[],active:null};let d=JSON.parse(raw);if(!seasonValid(d))throw Error('Formato stagione non riconosciuto');return d}
 function seasonValid(d){return d&&d.schema===1&&d.year===2026&&Array.isArray(d.riders)&&Array.isArray(d.archive)&&(d.active===null||typeof d.active==='object')}
-function seasonWrite(d,restore=false){if(!seasonValid(d))throw Error('Dati non validi');const key='crs-official-2026',raw=localStorage.getItem(key);if(raw){const prev=JSON.parse(raw);if(!seasonValid(prev))throw Error('Salvataggio precedente non valido: esportarlo prima di procedere');if(!restore){if(prev.archive.some(x=>!d.archive.some(y=>JSON.stringify(x)===JSON.stringify(y))))throw Error('Protezione storico: archivio precedente non conservato');if(prev.active?.id===d.active?.id&&prev.active?.results&&Object.keys(prev.active.results).some(k=>JSON.stringify(prev.active.results[k])!==JSON.stringify(d.active?.results?.[k])))throw Error('Protezione storico: risultati precedenti non conservati');if(prev.active&&!d.active&&!d.archive.some(x=>x.id===prev.active.id))throw Error('Protezione gara in corso');}if(!localStorage.getItem(key+'-protected')||restore||prev.archive.length!==d.archive.length||Object.keys(prev.active?.results||{}).length!==Object.keys(d.active?.results||{}).length)localStorage.setItem(key+'-protected',raw);}localStorage.setItem(key,JSON.stringify(d));seasonSummary()}
+function seasonWrite(d,restore=false){if(!seasonValid(d))throw Error('Dati non validi');const key='crs-official-2026',raw=localStorage.getItem(key);if(raw){const prev=JSON.parse(raw);if(!seasonValid(prev))throw Error('Salvataggio precedente non valido: esportarlo prima di procedere');if(!localStorage.getItem(key+'-before-v356'))localStorage.setItem(key+'-before-v356',raw);if(!restore){if(prev.archive.some(x=>!d.archive.some(y=>JSON.stringify(x)===JSON.stringify(y))))throw Error('Protezione storico: archivio precedente non conservato');if(prev.active?.id===d.active?.id&&prev.active?.results&&Object.keys(prev.active.results).some(k=>JSON.stringify(prev.active.results[k])!==JSON.stringify(d.active?.results?.[k])))throw Error('Protezione storico: risultati precedenti non conservati');if(prev.active&&!d.active&&!d.archive.some(x=>x.id===prev.active.id))throw Error('Protezione gara in corso');}if(!localStorage.getItem(key+'-protected')||restore||prev.archive.length!==d.archive.length||Object.keys(prev.active?.results||{}).length!==Object.keys(d.active?.results||{}).length)localStorage.setItem(key+'-protected',raw);}localStorage.setItem(key,JSON.stringify(d));seasonSummary()}
 function seasonProtectedExport(){const raw=localStorage.getItem('crs-official-2026-protected');if(!raw){alert('Nessuna copia precedente disponibile');return}const url=URL.createObjectURL(new Blob([raw],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='CRS-copia-protetta-2026.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function seasonSummary(){try{let d=seasonRead();$('seasonSummary').textContent=d.archive.length+' gare archiviate · '+d.riders.length+' ciclisti · '+Object.keys(d.active?.results||{}).length+' risultati salvati · '+(d.active?'Gara in corso':'Nessuna gara in corso');$('worldRaceStatus').textContent=d.active?'Gara ufficiale salvata':'Stagione pronta per la preparazione della prima gara'}catch(e){$('seasonSummary').textContent='Errore di lettura: non sovrascrivere il salvataggio.'}}
 function seasonContinue(){try{const d=seasonRead();if(d.active?.id==='tdu-2026')crsTduOpen();else if(d.active)alert('Salvataggio precedente conservato: formato non ancora supportato');else crsTduStart()}catch(e){alert(e.message)}}
@@ -260,20 +260,24 @@ function crsTduStart(){
 
 function crsTduClock(v){return Math.floor(v/60)+':'+String((v%60).toFixed(2)).padStart(5,'0')}
 
-const crsUciTduStage=[60,40,30,25,20,15,10,8,5,2];
-function crsPrologueRows(a){return a?.id==='tdu-2026'?a.riders.filter(r=>Number.isFinite(a.results?.[r.bib]?.seconds)).map(r=>({...r,seconds:a.results[r.bib].seconds})).sort((x,y)=>x.seconds-y.seconds||x.bib-y.bib):[]}
-function crsRankTable(headers,rows){return '<table><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr>'+rows.map((r,i)=>'<tr><td>'+(i+1)+'</td>'+r.map(v=>'<td>'+esc(String(v))+'</td>').join('')+'</tr>').join('')+'</table>'}
+// BEGIN CRS ENGINE
 // Pure classification engine: relative times in integer centiseconds.
 function generalClassification(stages) {
  if (!Array.isArray(stages) || !stages.length) throw Error('Nessuna tappa');
+ const ties=new Map();
  const ids=new Set(), totals=new Map();
  for (const [index,stage] of stages.entries()) {
   if (!stage.id || ids.has(stage.id)) throw Error('Tappa duplicata o senza ID');
   ids.add(stage.id);
   const seen=new Set();
-  for(const r of stage.results) {
+  for(const [place,r] of stage.results.entries()) {
    if(r.bib==null || seen.has(r.bib)) throw Error('Corridore duplicato o senza dorsale');
    seen.add(r.bib);
+   const t=ties.get(r.bib)??{fraction:0,sum:0};
+   t.fraction+=r.fraction??0;
+   t.sum+=place+1;
+   t.last=place+1;
+   ties.set(r.bib,t);
    const gap=r.gapCs, bonus=r.bonusCs??0;
    if(!Number.isSafeInteger(gap)||gap<0||!Number.isSafeInteger(bonus)||bonus<0) throw Error('Tempo non valido');
    if(index===0) totals.set(r.bib,gap-bonus);
@@ -282,36 +286,244 @@ function generalClassification(stages) {
   }
   for(const bib of totals.keys()) if(!seen.has(bib)) totals.delete(bib);
  }
- const rows=[...totals].map(([bib,totalCs])=>({bib,totalCs})).sort((a,b)=>a.totalCs-b.totalCs);
+ const rows=[...totals].map(([bib,totalCs])=>({bib,totalCs})).sort((a,b)=>{
+  const x=ties.get(a.bib),y=ties.get(b.bib);
+  return a.totalCs-b.totalCs||x.fraction-y.fraction||x.sum-y.sum||x.last-y.last;
+ });
  return rows.map(r=>({...r,gapCs:r.totalCs-rows[0].totalCs}));
 }
 
+
+
+// The saved scales are evidence for reconciliation, not official jersey rules.
+const legacyFinish=[25,20,16,13,11,10,9,8,7,6,5,4,3,2,1];
+function reconcile(e,key,kms,scale,finish){
+ const residual=e.r.map(r=>r[key]), found=new Map();
+ const fail=()=>{throw Error('Storico non riconciliato: '+key)};
+ if(residual.some(n=>!Number.isSafeInteger(n)||n<0))fail();
+ e.results.slice(0,finish.length).forEach(({i},j)=>residual[i]-=finish[j]);
+ const accept=(km,ids)=>{
+  if(!kms.includes(km)||ids.length!==scale.length||new Set(ids).size!==ids.length||
+     ids.some(i=>!Number.isInteger(i)||!e.r[i]))fail();
+  if(found.has(km)){
+   if(found.get(km).join()!==ids.join())fail();
+   return;
+  }
+  found.set(km,ids);
+  ids.forEach((i,j)=>residual[i]-=scale[j]);
+ };
+ for(const h of e.sprintHistory??[]){
+  if(key==='pts'?h.title!=='Traguardo volante':!h.title.startsWith('GPM ·'))continue;
+  if(found.has(h.km)||h.rows.some((r,j)=>r.points!==scale[j]))fail();
+  accept(h.km,h.rows.map(x=>x.i));
+ }
+ // The application prepends log lines. Sprint summaries have no km.
+ const logs=e.logs??[];
+ const summaries=logs.filter(l=>/^Traguardo volante · .* [0-9]+ pt \| /.test(l)).reverse();
+ const index=name=>{
+  const matches=e.r.flatMap((r,i)=>r.name===name?[i]:[]);
+  return matches.length===1?matches[0]:-1;
+ };
+ if(key==='pts'&&summaries.length===kms.length)summaries.forEach((line,j)=>{
+  const ids=line.slice('Traguardo volante · '.length).split(' | ').map((part,k)=>{
+   const suffix=' '+scale[k]+' pt';
+   return part.endsWith(suffix)?index(part.slice(0,-suffix.length)):-1;
+  });
+  if(!ids.includes(-1))accept(kms[j],ids);
+ });
+ if(key==='gpm')for(const line of logs){
+  const m=line.match(/^Regola 29 · GPM km ([\d.]+) · .*? · (1\. .*)$/);
+  if(!m)continue;
+  const ids=m[2].split(' | ').map(part=>index(part.split(' · ')[0].slice(3)));
+  if(!ids.includes(-1))accept(Number(m[1]),ids);
+ }
+ const missing=kms.filter(k=>!found.has(k));
+ if(missing.length===1)accept(missing[0],scale.map(p=>residual.indexOf(p)));
+ if(found.size!==kms.length||residual.some(n=>n!==0))fail();
+ return kms.map(k=>found.get(k).map(i=>e.r[i].bib));
+}
 function recoverTanunda(a){
  const e=a.road1.engine;
- if(!e.done||e.km!==120.6||e.results.length!==a.riders.length)throw Error('Tappa incompleta');
- const known=e.sprintHistory.filter(h=>h.title==='Traguardo volante');
- const residual=e.r.map(r=>r.pts);
- if(e.finishPointsV354)e.results.slice(0,15).forEach((r,j)=>residual[r.i]-=[25,20,16,13,11,10,9,8,7,6,5,4,3,2,1][j]);
- for(const h of known)for(const r of h.rows)residual[r.i]-=r.points;
- if(known.length!==2||known.map(h=>h.km).sort((a,b)=>a-b).join(',')!=='68.2,99.7'||residual.filter(x=>x!==0).sort((a,b)=>b-a).join(',')!=='5,3,1')throw Error('Storico sprint non riconciliato');
- const podiums=[[5,3,1].map(p=>residual.indexOf(p)),...known.map(h=>h.rows.slice(0,3).map(r=>r.i))];
- const bonus=e.r.map(()=>0);
- for(const p of podiums)p.forEach((i,j)=>bonus[i]+=[300,200,100][j]);
- e.results.slice(0,3).forEach((r,j)=>bonus[r.i]+=[1000,600,400][j]);
- if(bonus.reduce((a,b)=>a+b,0)!==3800)throw Error('Abbuoni non riconciliati');
+ const roster=new Set(a.riders.map(r=>r.bib));
+ if(!e.done||e.km!==120.6||e.results.length!==a.riders.length||e.r.length!==e.results.length||
+    new Set(e.results.map(r=>r.i)).size!==e.r.length||new Set(e.r.map(r=>r.bib)).size!==e.r.length||
+    e.results.some(({i,time},j)=>!Number.isInteger(i)||!roster.has(e.r[i]?.bib)||!Number.isFinite(time)||time<0||(j&&time<e.results[j-1].time)))throw Error('Arrivo non valido');
+ const finals=(e.sprintHistory??[]).filter(h=>h.title==='Arrivo finale');
+ if(finals.length>1||finals.some(h=>h.rows.length!==e.results.length||h.rows.some((r,j)=>r.i!==e.results[j].i)))throw Error('Ordine di arrivo incoerente');
+ const podiums=reconcile(e,'pts',[10.8,68.2,99.7],[5,3,1],e.finishPointsV354?legacyFinish:[]);
+ const climbs=e.r.every(r=>r.gpm===undefined)?null:reconcile(e,'gpm',[44.3,75.8,107.3],[5,3,2,1],e.finishPointsV354?[]:[20,15,12,10,8,6,4,2]);
+ const bonus=new Map();
+ const add=(bib,n)=>bonus.set(bib,(bonus.get(bib)||0)+n);
+ for(const p of podiums)p.forEach((bib,j)=>add(bib,[300,200,100][j]));
+ e.results.slice(0,3).forEach(({i},j)=>add(e.r[i].bib,[1000,600,400][j]));
  const first=a.riders.map(r=>({bib:r.bib,seconds:a.results[r.bib]?.seconds}));
- if(first.some(r=>!Number.isFinite(r.seconds)))throw Error('Prologo incompleto');
- const min=Math.min(...first.map(r=>r.seconds));
- const rows=generalClassification([{id:'prologue',results:first.map(r=>({bib:r.bib,gapCs:Math.round((r.seconds-min)*100)}))},{id:'tanunda',results:e.results.map(r=>({bib:e.r[r.i].bib,gapCs:Math.round(r.time*100),bonusCs:bonus[r.i]}))}]);
- return {provisional:true,rows,bonuses:e.r.map((r,i)=>({bib:r.bib,bonusCs:bonus[i]})).filter(r=>r.bonusCs),podiums:podiums.map(p=>p.map(i=>e.r[i].bib))};
+ if(first.some(r=>!Number.isFinite(r.seconds)||r.seconds<0))throw Error('Prologo incompleto');
+ first.sort((x,y)=>x.seconds-y.seconds||x.bib-y.bib);
+ const stages=[{id:'prologue',results:first.map(r=>({bib:r.bib,gapCs:Math.floor(r.seconds)*100,fraction:Math.round(r.seconds*100)%100}))},
+ {id:'tanunda',results:e.results.map(({i,time})=>({bib:e.r[i].bib,gapCs:Math.round(time*100),bonusCs:bonus.get(e.r[i].bib)||0}))}];
+ return {provisional:true,rows:generalClassification(stages),bonuses:[...bonus].map(([bib,bonusCs])=>({bib,bonusCs})),podiums,climbs,stages};
 }
 
-function crsRankData(d){const a=d.active,rows=crsPrologueRows(a),complete=!!(a?.riders?.length&&rows.length===a.riders.length),points=complete?rows.slice(0,10).map((r,i)=>({...r,points:crsUciTduStage[i]})):[];if(a?.road1?.engine?.done){const recovered=recoverTanunda(a);const byBib=new Map(rows.map(r=>[r.bib,r]));return {rows:recovered.rows.map(r=>({...byBib.get(r.bib),seconds:r.gapCs/100})),complete,points,road:true}}return {rows,complete,points,road:false}}
-function crsRankOpen(mode='individual',printOnly=false){try{const d=seasonRead(),{rows,complete,points,road}=crsRankData(d),a=d.active,p=$('card');const aggregate=(key,limit)=>{const m=new Map();for(const r of points){if(!m.has(r[key]))m.set(r[key],[]);m.get(r[key]).push(r.points)}return [...m].map(([n,v])=>[n,v.sort((a,b)=>b-a).slice(0,limit).reduce((a,b)=>a+b,0)]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))};const times=rs=>rs.map(r=>[r.name,r.team,crsTduClock(r.seconds), '+'+(r.seconds-rows[0].seconds).toFixed(2)+' s']);let body='';if(mode==='individual')body=crsRankTable(['Pos.','Ciclista','Squadra','Nazione','UCI'],points.map(r=>[r.name,r.team,r.country,r.points]));else if(mode==='teams'||mode==='nations')body=crsRankTable(['Pos.',mode==='teams'?'Squadra':'Nazione','UCI'],aggregate(mode==='teams'?'team':'country',mode==='teams'?20:8));else if(mode==='gc'||mode==='young')body=crsRankTable(['Pos.','Ciclista','Squadra','Tempo','Distacco'],times(rows.filter(r=>mode!=='young'||r.young)));else if(mode==='raceTeams'&&road)body='<p>Classifica a squadre cumulativa non ancora disponibile.</p>';else if(mode==='raceTeams'){const m=new Map();for(const r of rows){if(!m.has(r.team))m.set(r.team,[]);m.get(r.team).push(r.seconds)}body=crsRankTable(['Pos.','Squadra','Tempo (3 migliori)'],[...m].filter(([n,v])=>v.length>=3).map(([n,v])=>[n,v.slice(0,3).reduce((a,b)=>a+b,0)]).sort((a,b)=>a[1]-b[1]).map(([n,v])=>[n,crsTduClock(v)]))}else body='<p>Nessun punto assegnato nel prologo. In attesa delle tappe in linea.</p>';const tabs=[['individual','UCI individuale'],['teams','UCI squadre'],['nations','UCI nazioni'],['gc','Generale provvisoria'],['young','Giovani'],['raceTeams','Squadre di gara'],['sprint','Punti'],['gpm','GPM']];if(printOnly)return '<section><h2>'+esc(tabs.find(t=>t[0]===mode)[1])+'</h2>'+body+'</section>';p.innerHTML='<h2>Classifiche CRS · 2026</h2><p>'+rows.length+' / '+(a?.riders?.length||0)+' arrivati · '+(complete?'Prologo concluso':'Prologo in corso: UCI assegnati solo a conclusione')+'</p><div style="display:flex;flex-wrap:wrap;gap:6px">'+tabs.map(([k,n])=>'<button onclick="crsRankOpen(&quot;'+k+'&quot;)">'+n+'</button>').join('')+'</div><h3>'+esc(tabs.find(t=>t[0]===mode)[1])+'</h3><button onclick="crsRankPrint(&quot;'+mode+'&quot;)">STAMPA QUESTA CLASSIFICA</button> <button onclick="crsRankPrint()">STAMPA TUTTE LE CLASSIFICHE</button>'+body+'<p>Generale provvisoria dopo Tanunda se conclusa. UCI, squadre e maglie non ancora integrati; non utilizzare per convalidare la gara.</p><button onclick="document.getElementById(&quot;card&quot;).close()">Chiudi</button>';if(!p.open)p.showModal()}catch(e){alert(e.message)}}
+function individualRanking(entries){
+ const seen=new Set(), totals=new Map();
+ for(const e of entries){
+  if(typeof e.eventId!=='string'||!e.eventId||typeof e.riderId!=='string'||!e.riderId||!Number.isSafeInteger(e.points)||e.points<0)throw Error('Assegnazione UCI non valida');
+  const key=JSON.stringify([e.eventId,e.riderId]);
+  if(seen.has(key))throw Error('Assegnazione UCI duplicata');
+  seen.add(key);
+  totals.set(e.riderId,(totals.get(e.riderId)??0)+e.points);
+ }
+ return [...totals].map(([riderId,points])=>({riderId,points})).sort((a,b)=>b.points-a.points||a.riderId.localeCompare(b.riderId));
+}
 
 
-function crsPrintCenter(){const p=$('card'),m=[['individual','Ranking UCI individuale'],['teams','Ranking UCI squadre'],['nations','Ranking UCI nazioni'],['gc','Classifica generale / prologo'],['young','Classifica giovani'],['raceTeams','Classifica a squadre'],['sprint','Classifica a punti'],['gpm','Classifica GPM']];p.innerHTML='<h1 style="color:#e74b50">CRS SPORT</h1><p>Il Giornale del Ciclismo · Centro stampa 2026</p><button onclick="crsRankPrint()">STAMPA TUTTE LE CLASSIFICHE</button>'+m.map(([k,n])=>'<p style="display:flex;justify-content:space-between;align-items:center;gap:12px"><strong>'+esc(n)+'</strong><button onclick="crsRankPrint(&quot;'+k+'&quot;)">Stampa / PDF</button></p>').join('')+'<button onclick="document.getElementById(&quot;card&quot;).close()">Chiudi</button>';if(!p.open)p.showModal()}
-function crsRankPrint(mode){try{const d=seasonRead(),a=d.active,info=crsRankData(d),modes=mode?[mode]:['individual','teams','nations','gc','young','raceTeams','sprint','gpm'];const sections=modes.map(k=>crsRankOpen(k,true));if(sections.some(x=>typeof x!=='string'))throw Error('Classifica non disponibile');const leader=info.rows[0],portrait=leader&&(privatePhotos.get(String(leader.firstcycling_id))||leader.photo_url),hero=leader&&(!mode||mode==='gc')?'<div class="hero">'+(portrait?'<img src="'+esc(portrait)+'" alt="" onerror="this.hidden=true">':'')+'<div><div class="kicker">'+(info.road?'LEADER PROVVISORIO':info.complete?'VINCITORE DEL PROLOGO':'LEADER PROVVISORIO')+'</div><h2>'+esc(leader.name)+'</h2><p>'+esc(leader.team)+' · '+crsTduClock(leader.seconds)+'</p></div></div>':'';const w=window.open('','_blank');if(!w){alert('Consenti le finestre popup per stampare.');return}w.document.open();w.document.write('<!doctype html><html lang="it"><head><meta charset="utf-8"><title>CRS 2026 – Classifiche</title><style>@page{size:A4 portrait;margin:13mm}body{font:10pt Arial,sans-serif;color:#17283a;margin:0}h1{font:bold 42pt Georgia,serif;letter-spacing:-2px;color:#b41425;margin:0;border-bottom:5px solid #b41425;padding-bottom:3px}.strap{font:bold 11pt Georgia,serif;text-transform:uppercase;letter-spacing:2px;margin:5px 0 12px}.hero{display:flex;align-items:center;gap:16px;border-top:1px solid #aaa;border-bottom:1px solid #aaa;padding:10px 0;margin:12px 0;break-inside:avoid}.hero img{width:85px;height:105px;object-fit:contain}.hero h2{font:bold 25pt Georgia,serif;margin:4px 0}.kicker{color:#b41425;font-weight:bold;font-size:9pt}h2{font:bold 19pt Georgia,serif;color:#17283a;break-after:avoid}table{width:100%;border-collapse:collapse;font-size:9pt}th,td{text-align:left;padding:5px;border-bottom:1px solid #cbd3da}th{background:#eee;color:#17283a;border-top:2px solid #b41425}tbody tr:nth-child(even){background:#f5f5f5}tbody tr:first-child td{font-weight:bold}tr{break-inside:avoid}thead{display:table-header-group}section+section{break-before:page}.meta{color:#555}.print{padding:10px;margin-bottom:12px}@media print{.print{display:none}}</style></head><body><button class="print" onclick="window.print()">STAMPA / SALVA PDF</button><h1>CRS SPORT</h1><div class="strap">Il Giornale del Ciclismo · Cycling Race Simulation</div><p class="meta">Stagione 2026 · '+esc(a?.name||'Ranking stagionale')+' · '+esc(new Date().toLocaleDateString('it-IT'))+' · '+(info.complete?'Prologo concluso':'Classifiche provvisorie')+' · '+info.rows.length+'/'+(a?.riders?.length||0)+' arrivati</p>'+hero+sections.join('').replace(/<table><tr>(.*?)<\/tr>/g,'<table><thead><tr>$1</tr></thead>')+'<p class="meta">Risultati simulati. Punti UCI del prologo assegnati alla conclusione. Generale dopo Tanunda provvisoria; UCI e altre classifiche non ancora integrate.</p></body></html>');w.document.close()}catch(e){alert(e.message)}}
+function collectiveRanking(entries, roster, {field, limit}){
+ if(!['teamId','nationId'].includes(field)||!Number.isSafeInteger(limit)||limit<1)throw Error('Regola collettiva non valida');
+ const groups=new Map(), people=new Map();
+ for(const r of roster){
+  if(!r.riderId||people.has(r.riderId))throw Error('Anagrafica duplicata o non valida');
+  people.set(r.riderId,r);
+ }
+ for(const row of individualRanking(entries)){
+  const r=people.get(row.riderId);
+  if(!r||typeof r[field]!=='string'||!r[field])throw Error('Appartenenza mancante');
+  if(!groups.has(r[field]))groups.set(r[field],[]);
+  groups.get(r[field]).push(row);
+ }
+ return [...groups].map(([id,rows])=>{
+  const contributors=rows.slice(0,limit);
+  return {id,points:contributors.reduce((s,r)=>s+r.points,0),contributors};
+ }).sort((a,b)=>b.points-a.points||(field==='nationId'?b.contributors[0].points-a.contributors[0].points:0)||a.id.localeCompare(b.id));
+}
+
+
+function seasonRanking(entries,races){
+ const states=new Map();
+ for(const race of races){
+  if(typeof race.id!=='string'||!race.id||states.has(race.id)||!['active','completed'].includes(race.status))throw Error('Stato corsa non valido');
+  states.set(race.id,race.status);
+ }
+ for(const entry of entries)if(!states.has(entry.raceId))throw Error('Corsa non registrata');
+ const provisional=individualRanking(entries);
+ const consolidated=individualRanking(entries.filter(e=>states.get(e.raceId)==='completed'));
+ return {provisional,consolidated};
+}
+
+
+
+
+
+function teamTimes(stages,gc){
+ const teams=new Map();
+ for(const stage of stages){
+  const day=new Map();
+  stage.forEach(({team,time},i)=>{
+   if(!day.has(team))day.set(team,{team,time:0,places:0,best:i,n:0});
+   const t=day.get(team);
+   if(t.n++<3){t.time+=time;t.places+=i+1}
+  });
+  [...day.values()].filter(t=>t.n>=3).sort((a,b)=>a.time-b.time||a.places-b.places||a.best-b.best)
+   .forEach(({team,time},i)=>{
+    const t=teams.get(team)??{team,time:0,places:[],best:gc.findIndex(r=>r.team===team)};
+    t.time+=time;t.places.push(i);teams.set(team,t);
+   });
+ }
+ return [...teams.values()].filter(t=>t.places.length===stages.length&&t.best>=0).map(t=>{
+  t.sorted=[...t.places].sort((a,b)=>a-b);return t;
+ }).sort((a,b)=>{
+  if(a.time!==b.time)return a.time-b.time;
+  for(const [i,p] of a.sorted.entries())if(p!==b.sorted[i])return p-b.sorted[i];
+  return a.best-b.best;
+ });
+}
+function tduTables(a,rules){
+ const pro=a?.id==='tdu-2026'?a.riders.filter(r=>Number.isFinite(a.results?.[r.bib]?.seconds))
+  .map(r=>({...r,seconds:a.results[r.bib].seconds})).sort((x,y)=>x.seconds-y.seconds||x.bib-y.bib):[];
+ const complete=!!pro.length&&pro.length===a.riders.length;
+ const road=a?.id==='tdu-2026'&&!!a.road1?.engine?.done;
+ const rec=road?recoverTanunda(a):null;
+ const byBib=new Map(pro.map(r=>[r.bib,r]));
+ // Only the 2026 TDU start list uses these bib blocks. Keep contract teams for UCI.
+ const originalField=pro.length===140&&pro.every(r=>Number.isInteger(r.bib)&&r.bib>0&&r.bib<=197&&r.bib%10>=1&&r.bib%10<=7)&&byBib.size===140;
+ const raceTeam=r=>!originalField?r.team:r.bib===171?byBib.get(172)?.team:r.bib===183?byBib.get(181)?.team:r.bib>=191&&r.bib<=197?'Australia (191–197)':r.team;
+ const rows=road?rec.rows.map(r=>({...byBib.get(r.bib),seconds:r.gapCs/100,bonus:(rec.bonuses.find(x=>x.bib===r.bib)?.bonusCs??0)/100})):pro;
+ const stages=[pro.map(r=>({...r,time:Math.floor(r.seconds)*100}))];
+ if(road)stages.push(rec.stages[1].results.map(r=>({...byBib.get(r.bib),time:r.gapCs})));
+ const entries=[],roster=pro.map(r=>({riderId:String(r.bib),teamId:r.team,nationId:r.country}));
+ const credit=(eventId,bib,points)=>entries.push({raceId:a.id,eventId,riderId:String(bib),points});
+ if(complete)stages.forEach((stage,i)=>{
+  stage.slice(0,rules.uciStage.length).forEach(({bib},j)=>credit('stage'+i,bib,rules.uciStage[j]));
+  credit('leader'+i,i?rows[0].bib:pro[0].bib,rules.uciLeaderPerStage);
+ });
+ const rankings=seasonRanking(entries,complete?[{id:a.id,status:'active'}]:[]);
+ const collective=(field,limit)=>collectiveRanking(entries,roster,{field,limit});
+ function jersey(events,scale,sprint){
+  if(!events)return [];
+  const scores=rows.map(({bib,name,team},gc)=>({bib,name,team,gc,points:0,wins:0,stageWins:0}));
+  const map=new Map(scores.map(r=>[r.bib,r]));
+  for(const ids of events)ids.forEach((bib,j)=>{
+   const r=map.get(bib);r.points+=scale[j];if(!j)r.wins++;
+  });
+  if(sprint)stages.forEach((stage,i)=>{
+   map.get(stage[0].bib).stageWins++;
+   if(i)stage.slice(0,legacyFinish.length).forEach(({bib},j)=>map.get(bib).points+=legacyFinish[j]);
+  });
+  return scores.filter(r=>r.points).sort((x,y)=>y.points-x.points||y.stageWins-x.stageWins||y.wins-x.wins||x.gc-y.gc);
+ }
+ return {originalField,rows,road,complete,rec,points:rankings.provisional.map(r=>({...byBib.get(Number(r.riderId)),points:r.points})),
+  consolidated:rankings.consolidated,teams:collective('teamId',20),nations:collective('nationId',8),
+  raceTeams:complete?teamTimes(stages.map(day=>day.map(r=>({...r,team:raceTeam(r)}))),rows.map(r=>({...r,team:raceTeam(r)}))):[],sprint:jersey(rec?.podiums,[5,3,1],true),gpm:jersey(rec?.climbs,[5,3,2,1],false)};
+}
+
+function crsRankData(d){return tduTables(d.active,{"bonuses":{"prologue":[],"intermediate":[3,2,1],"finish":[10,6,4]},"uciStage":[60,40,30,25,20,15,10,8,5,2],"uciFinal":[500,400,325,275,225,175,150,125,100,85,70,60,50,40,35,30,30,30,30,30,20,20,20,20,20,20,20,20,20,20,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,5,5,5,5,5,3,3,3,3,3],"uciLeaderPerStage":10,"gcTieBreak":["ittFractions","sumStagePlaces","lastStagePlace"],"team":{"count":3,"stageTieBreak":["sumPlaces","bestPlace"],"gcTieBreak":["dailyTeamPlaceCounts","bestIndividualGC"],"minimumRemaining":3},"tanunda":{"distance":120.6,"sprints":3,"gpmCategories":[3,3,3]}})}
+// END CRS ENGINE
+const crsTabs={individual:'UCI individuale',teams:'UCI squadre',nations:'UCI nazioni',consolidated:'UCI consolidato',gc:'Generale',young:'Giovani',raceTeams:'Squadre di gara',sprint:'Velocisti',gpm:'GPM',events:'Passaggi e abbuoni',stage:'Arrivo Tanunda',prologue:'Prologo'};
+function crsRankTable(headers,rows,tie){
+ if(!rows.length)return '<p>Nessun risultato disponibile.</p>';
+ let pos=1;
+ return '<table><thead><tr><th>Pos.</th>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,i)=>{
+  if(!i||!tie||tie(rows[i-1])!==tie(r))pos=i+1;
+  return '<tr><td>'+pos+'</td>'+r.map(v=>'<td>'+esc(String(v))+'</td>').join('')+'</tr>';
+ }).join('')+'</tbody></table>';
+}
+function crsRankOpen(mode='individual',printOnly=false,data){
+ try{
+  const info=data??crsRankData(seasonRead()),{rows,road,complete,rec}=info;
+  const gap=n=>'+'+(n/100).toFixed(2)+' s';
+  let body='';
+  if(['individual','teams','nations','consolidated'].includes(mode)){
+   body='<p>Tour Down Under 2026 · dati parziali della simulazione. Manca lo storico mobile di 52 settimane. Parità irrisolte indicate a pari merito.</p>';
+   if(mode==='consolidated')body+='<p>Nessuna corsa conclusa nel calcolo TDU. I punti della gara in corso sono provvisori.</p>';
+   else{
+    body+='<p>Provvisorio · piazzamenti e maglia di leader dopo ogni frazione conclusa.</p>';
+    body+=mode==='individual'?crsRankTable(['Ciclista','Squadra','Nazione','UCI'],info.points.map(r=>[r.name,r.team,r.country,r.points]),r=>r[3]):
+     crsRankTable([mode==='teams'?'Squadra':'Nazione','UCI','Contributori'],info[mode].map(r=>[r.id,r.points,r.contributors.length]),r=>mode==='teams'?r[1]:r[1]+'-'+info.nations.find(n=>n.id===r[0]).contributors[0].points);
+   }
+  }else if(mode==='gc'||mode==='young'){
+   const list=rows.filter(r=>mode==='gc'||r.young);
+   body=crsRankTable(['Ciclista','Squadra',road?'Abbuono':'Prologo','Distacco'],list.map(r=>[r.name,r.team,road?r.bonus+' s':crsTduClock(r.seconds),gap(Math.round(100*(r.seconds-list[0].seconds)))]));
+  }else if(mode==='raceTeams'){
+   body=(info.originalField?'<p>Formazioni provvisorie per dorsale · 171–177 XDS Astana, 181–187 Tudor, 191–197 Australia. I club UCI restano quelli del salvataggio.</p>':'')+crsRankTable(['Squadra','Distacco','Piazze giornaliere'],info.raceTeams.map(t=>[t.team,gap(t.time-info.raceTeams[0].time),t.places.map(x=>x+1).join(', ')]));
+  }else if(mode==='stage'||mode==='prologue'){
+   const pro=mode==='prologue';
+   const list=rec?rec.stages[pro?0:1].results.map(x=>[rows.find(r=>r.bib===x.bib).name,pro?crsTduClock((x.gapCs+x.fraction)/100):gap(x.gapCs)]):pro?rows.map(r=>[r.name,crsTduClock(r.seconds)]):[];
+   body=crsRankTable(['Ciclista',pro?'Tempo':'Distacco'],list);
+  }else if(mode==='events'){
+   const name=b=>rows.find(r=>r.bib===b).name;
+   body=rec?[['Sprint',rec.podiums,[10.8,68.2,99.7]],['GPM 3',rec.climbs,[44.3,75.8,107.3]]].map(([label,events,kms])=>'<h3>'+label+'</h3>'+crsRankTable(['Km','Ordine'],(events||[]).map((ids,i)=>[kms[i],ids.map(name).join(' → ')]))).join('')+'<p>Abbuoni in secondi · sprint 3/2/1 · arrivo 10/6/4</p>'+crsRankTable(['Ciclista','Secondi'],rec.bonuses.map(r=>[name(r.bib),r.bonusCs/100])):'<p>In attesa di Tanunda.</p>';
+  }else{
+   body='<p>Scale storiche CRS da verificare sul roadbook 2026 · '+(mode==='gpm'?'GPM 3 · 5/3/2/1':'Sprint 5/3/1 · arrivo '+legacyFinish.join('/'))+'</p>'+crsRankTable(['Ciclista','Squadra','Punti','Vittorie ai passaggi'],info[mode].map(r=>[r.name,r.team,r.points,r.wins]));
+  }
+  if(mode==='gc'&&road)body='<p>Abbuoni provvisori secondo la tabella TDU salvata. A parità di tempo nel prologo CRS usa il dorsale.</p>'+body;
+  const section='<section><h2>'+crsTabs[mode]+'</h2>'+body+'</section>';
+  if(printOnly)return section;
+  const p=$('card');
+  p.innerHTML='<h2>Classifiche CRS · 2026</h2><p>'+(road?'Dopo Tanunda · provvisorie':complete?'Prologo concluso':'Prologo da completare')+'</p><div style="display:flex;flex-wrap:wrap;gap:6px">'+Object.entries(crsTabs).map(([k,n])=>'<button onclick="crsRankOpen(&quot;'+k+'&quot;)">'+n+'</button>').join('')+'</div><p><button onclick="crsRankPrint(&quot;'+mode+'&quot;)">Stampa classifica</button> <button onclick="crsRankPrint()">Stampa tutto</button> <button onclick="this.closest(&quot;dialog&quot;).close()">Chiudi</button></p>'+section;
+  if(!p.open)p.showModal();
+ }catch(e){if(printOnly)throw e;alert(e.message)}
+}
+function crsPrintCenter(){const p=$('card'),m=Object.entries(crsTabs);p.innerHTML='<h1 style="color:#e74b50">CRS SPORT</h1><p>Il Giornale del Ciclismo · Centro stampa 2026</p><button onclick="crsRankPrint()">STAMPA TUTTE LE CLASSIFICHE</button>'+m.map(([k,n])=>'<p style="display:flex;justify-content:space-between;align-items:center;gap:12px"><strong>'+esc(n)+'</strong><button onclick="crsRankPrint(&quot;'+k+'&quot;)">Stampa / PDF</button></p>').join('')+'<button onclick="document.getElementById(&quot;card&quot;).close()">Chiudi</button>';if(!p.open)p.showModal()}
+function crsRankPrint(mode){try{const d=seasonRead(),a=d.active,info=crsRankData(d),modes=mode?[mode]:Object.keys(crsTabs);const sections=modes.map(k=>crsRankOpen(k,true,info));if(sections.some(x=>typeof x!=='string'))throw Error('Classifica non disponibile');const leader=info.rows[0],portrait=leader&&(privatePhotos.get(String(leader.firstcycling_id))||leader.photo_url),hero=leader&&(!mode||mode==='gc')?'<div class="hero">'+(portrait?'<img src="'+esc(portrait)+'" alt="" onerror="this.hidden=true">':'')+'<div><div class="kicker">'+(info.road?'LEADER PROVVISORIO':info.complete?'VINCITORE DEL PROLOGO':'LEADER PROVVISORIO')+'</div><h2>'+esc(leader.name)+'</h2><p>'+esc(leader.team)+(info.road?'': ' · '+crsTduClock(leader.seconds))+'</p></div></div>':'';const w=window.open('','_blank');if(!w){alert('Consenti le finestre popup per stampare.');return}w.document.open();w.document.write('<!doctype html><html lang="it"><head><meta charset="utf-8"><title>CRS 2026 – Classifiche</title><style>@page{size:A4 portrait;margin:13mm}body{font:10pt Arial,sans-serif;color:#17283a;margin:0}h1{font:bold 42pt Georgia,serif;letter-spacing:-2px;color:#b41425;margin:0;border-bottom:5px solid #b41425;padding-bottom:3px}.strap{font:bold 11pt Georgia,serif;text-transform:uppercase;letter-spacing:2px;margin:5px 0 12px}.hero{display:flex;align-items:center;gap:16px;border-top:1px solid #aaa;border-bottom:1px solid #aaa;padding:10px 0;margin:12px 0;break-inside:avoid}.hero img{width:85px;height:105px;object-fit:contain}.hero h2{font:bold 25pt Georgia,serif;margin:4px 0}.kicker{color:#b41425;font-weight:bold;font-size:9pt}h2{font:bold 19pt Georgia,serif;color:#17283a;break-after:avoid}table{width:100%;border-collapse:collapse;font-size:9pt}th,td{text-align:left;padding:5px;border-bottom:1px solid #cbd3da}th{background:#eee;color:#17283a;border-top:2px solid #b41425}tbody tr:nth-child(even){background:#f5f5f5}tbody tr:first-child td{font-weight:bold}tr{break-inside:avoid}thead{display:table-header-group}section+section{break-before:page}.meta{color:#555}.print{padding:10px;margin-bottom:12px}@media print{.print{display:none}}</style></head><body><button class="print" onclick="window.print()">STAMPA / SALVA PDF</button><h1>CRS SPORT</h1><div class="strap">Il Giornale del Ciclismo · Cycling Race Simulation</div><p class="meta">Stagione 2026 · '+esc(a?.name||'Ranking stagionale')+' · '+esc(new Date().toLocaleDateString('it-IT'))+' · '+(info.road?'Dopo Tanunda':info.complete?'Prologo concluso':'Classifiche provvisorie')+' · '+info.rows.length+'/'+(a?.riders?.length||0)+' arrivati</p>'+hero+sections.join('').replace(/<table><tr>(.*?)<\/tr>/g,'<table><thead><tr>$1</tr></thead>')+'<p class="meta">Risultati simulati. Classifiche provvisorie · abbuoni e scale delle maglie in verifica.</p></body></html>');w.document.close()}catch(e){alert(e.message)}}
 function crsTduOpen(){
  if(seasonRead().active?.road1)return crsRoadOpen();
  const d=seasonRead(),a=d.active;if(!a||a.id!=='tdu-2026')return;
@@ -326,8 +538,14 @@ function crsTduOpen(){
 
 function crsRoadStart(){try{const d=seasonRead(),a=d.active;if(a?.id!=='tdu-2026'||Object.keys(a.results||{}).length!==a.riders.length)throw Error('Completa il prologo');if(!a.road1){const deck=a.riders.map(r=>r.bib);for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}a.road1={deck:deck.slice(0,40),rule:33,decisions:[],pending:null};seasonWrite(d)}crsRoadOpen()}catch(e){alert(e.message)}}
 let crsVisualBusy=false;
-async function crsVisualDice(values,side){if(crsVisualBusy)return;crsVisualBusy=true;const overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#071321dc;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:24px;color:white;font: bold 24px system-ui';overlay.setAttribute('role','status');overlay.innerHTML='<div>CRS SPORT · LANCIO D'+side+'</div><div style="display:flex;gap:24px">'+values.map(()=>'<div style="width:100px;height:100px;display:grid;place-items:center;background:#f3cc42;color:#10243a;border:5px solid white;border-radius:22px;box-shadow:0 12px 24px #0008;font-size:48px">?</div>').join('')+'</div><div>Il dado decide…</div>';document.body.appendChild(overlay);const boxes=[...overlay.children[1].children];try{await Promise.all(boxes.map((b,j)=>b.animate([{transform:'translate(-80px,-60px) rotate(-160deg)'},{transform:'translate(40px,30px) rotate(140deg)'},{transform:'translate(-20px,-15px) rotate(300deg)'},{transform:'translate(0,0) rotate(360deg)'}],{duration:1250+j*100,easing:'ease-out'}).finished));boxes.forEach((b,j)=>b.textContent=values[j]);overlay.lastElementChild.textContent='Risultato: '+values.join(' + ');await new Promise(resolve=>setTimeout(resolve,750));}finally{overlay.remove();crsVisualBusy=false;}}
-async function crsRoadRoll(physical=false){if(crsVisualBusy)return;try{const d=seasonRead(),a=d.active,b=a.road1,r=a.riders.find(r=>r.bib===b.deck[b.decisions.length]);if(!r||b.pending)return;const h=r.attributes.HIL;if(h<66||h>81)return;const v=physical?Number($('roadDie').value):1+Math.floor(Math.random()*10);if(!Number.isInteger(v)||v<1||v>10)throw Error('Dado da 1 a 10');b.pending={bib:r.bib,die:v};seasonWrite(d);if(!physical)await crsVisualDice([v],10);crsRoadOpen()}catch(e){alert(e.message)}}
+async function crsVisualDice(values,side,detail){if(crsVisualBusy)return;crsVisualBusy=true;const overlay=document.createElement('div');overlay.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#071321dc;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:24px;color:white;font: bold 24px system-ui';overlay.setAttribute('role','status');overlay.innerHTML='<div>CRS SPORT · LANCIO D'+side+'</div><div style="display:flex;gap:24px">'+values.map(()=>'<div style="width:100px;height:100px;display:grid;place-items:center;background:#f3cc42;color:#10243a;border:5px solid white;border-radius:22px;box-shadow:0 12px 24px #0008;font-size:48px">?</div>').join('')+'</div><div>Il dado decide…</div>';document.body.appendChild(overlay);const boxes=[...overlay.children[1].children];try{await Promise.all(boxes.map((b,j)=>b.animate([{transform:'translate(-80px,-60px) rotate(-160deg)'},{transform:'translate(40px,30px) rotate(140deg)'},{transform:'translate(-20px,-15px) rotate(300deg)'},{transform:'translate(0,0) rotate(360deg)'}],{duration:1250+j*100,easing:'ease-out'}).finished));boxes.forEach((b,j)=>b.textContent=values[j]);overlay.lastElementChild.textContent='Risultato: '+values.join(' + ')+' · '+detail;await new Promise(resolve=>{
+ const button=document.createElement('button');
+ button.textContent='CONTINUA';
+ button.onclick=()=>resolve();
+ overlay.appendChild(button);
+ button.focus();
+});}finally{overlay.remove();crsVisualBusy=false;}}
+async function crsRoadRoll(physical=false){if(crsVisualBusy)return;try{const d=seasonRead(),a=d.active,b=a.road1,r=a.riders.find(r=>r.bib===b.deck[b.decisions.length]);if(!r||b.pending)return;const h=r.attributes.HIL;if(h<66||h>81)return;const v=physical?Number($('roadDie').value):1+Math.floor(Math.random()*10);if(!Number.isInteger(v)||v<1||v>10)throw Error('Dado da 1 a 10');b.pending={bib:r.bib,die:v};seasonWrite(d);if(!physical)await crsVisualDice([v],10,'Fuga · HIL '+r.attributes.HIL+' · soglia '+crsRoadThreshold(r.attributes.HIL)+' · '+(v>=crsRoadThreshold(r.attributes.HIL)?'Entra':'Resta'));crsRoadOpen()}catch(e){alert(e.message)}}
 function crsRoadConfirm(){try{const d=seasonRead(),a=d.active,b=a.road1,r=a.riders.find(r=>r.bib===b.deck[b.decisions.length]);if(!r)return;const h=r.attributes.HIL,extra=h>=66&&h<=81;if(extra&&b.pending?.bib!==r.bib)return;const die=extra?b.pending.die:null,join=extra&&die>=crsRoadThreshold(h);b.decisions.push({bib:r.bib,hil:h,die,join});b.pending=null;seasonWrite(d);crsRoadOpen()}catch(e){alert(e.message)}}
 
 const crsFeedKm=[26,43,57.5,74.5,89.1,106];
@@ -346,15 +564,15 @@ function crsRoadLiveConfirm(){const d=seasonRead(),a=d.active,b=a.road1,l=b.live
 function crsRoadLivePanel(a,b){const l=b.live;if(!l)return '<p>La prova grafica precedente non è una gara: il primo avanzamento parte da km 0.</p><button class="tduAction" onclick="crsRoadProfileNext()">INIZIA GARA</button>';const p=l.pending;return '<h2>Diretta gara · km '+(b.profileKm||0)+'</h2><p>'+l.groups.map((g,i)=>(i===0?'Testa':'Gruppo '+(i+1))+' · '+g.length+' ciclisti'+(i?' · +'+l.gap+' s':'')).join(' | ')+'</p>'+(p?'<h3>Prossimo passaggio: km '+p.to+' · '+p.type+'</h3>'+(p.roll===null?'<button onclick="crsRoadLiveRoll()">LANCIA DADI</button>':'<p>'+ (Array.isArray(p.roll)?p.roll.map(x=>esc(a.riders.find(r=>r.bib===x.bib).name)+' : '+x.die).join(' · '):'D10 '+p.roll)+'</p><button onclick="crsRoadLiveConfirm()">CONFERMA PASSAGGIO</button>'):(b.profileKm<120.6?'<button class="tduAction" onclick="crsRoadProfileNext()">PROSSIMO PASSAGGIO</button>':'<p>Arrivo provvisorio · classifica ufficiale non ancora calcolata.</p>'))+'<details><summary>Stamina e gruppi</summary>'+l.groups.map((g,i)=>'<h3>Gruppo '+(i+1)+'</h3>'+g.map(j=>esc(a.riders.find(r=>r.bib===j).name)+' · STA '+l.sta[j]).join('<br>')).join('')+'</details>'+l.log.map(t=>'<p>'+esc(t)+'</p>').join('')}
 
 
-function crsRoadReset(){const d=seasonRead();delete d.active.road1;seasonWrite(d);crsRoadStart()}
-function crsRoadEngineOpen(){const d=seasonRead(),a=d.active,b=a.road1;if(b.decisions.length!==40)return;if(b.engine?.done&&!b.engine.finishPointsV354){try{const raw=localStorage.getItem('crs-official-2026');if(!localStorage.getItem('crs-official-2026-before-v354'))localStorage.setItem('crs-official-2026-before-v354',raw);if(crsRepairTanunda(b.engine))seasonWrite(d)}catch(e){alert(e.message+' — salvataggio non modificato.');return}}const f=new Set(b.decisions.filter(x=>x.join).map(x=>x.bib));s=b.engine||{r:a.riders.map(x=>({...x,energy:x.attributes.STA,gpm:0,pts:0})),groups:[a.riders.map((x,i)=>f.has(x.bib)?i:-1).filter(i=>i>=0),a.riders.map((x,i)=>!f.has(x.bib)?i:-1).filter(i=>i>=0)].filter(g=>g.length),out:[],km:0,index:0,logs:[],done:false,results:[],staKm:0,staAudit:[],attackers:a.riders.map((x,i)=>f.has(x.bib)?i:-1).filter(i=>i>=0),officialRoad:true};route=[...Array.from({length:12},(_,i)=>({k:(i+1)*10,event:1})),...crsRoadMarks.map(([k,t])=>({k,...(t==='R'?{feed:1}:t==='S'?{sprint:1}:t==='G3'?{g:3}:{finish:1})}))].sort((a,b)=>a.k-b.k);terrainSegments=[[0,42,1],[42,44.3,2],[44.3,73.5,1],[73.5,75.8,2],[75.8,105,1],[105,107.3,2],[107.3,120.6,1]];$('crsOfficial').hidden=true;$('worldHome').hidden=true;$('raceHeader').hidden=false;$('raceMain').hidden=false;render()}
+function crsRoadReset(){const d=seasonRead();if(d.active.road1?.engine?.done)return;delete d.active.road1;seasonWrite(d);crsRoadStart()}
+function crsRoadEngineOpen(){const d=seasonRead(),a=d.active,b=a.road1;if(b.decisions.length!==40)return;if(b.engine?.done&&!b.engine.finishPointsV354){try{const raw=localStorage.getItem('crs-official-2026');if(!localStorage.getItem('crs-official-2026-before-v354'))localStorage.setItem('crs-official-2026-before-v354',raw);recoverTanunda(a);if(crsRepairTanunda(b.engine))seasonWrite(d)}catch(e){alert(e.message+' — salvataggio non modificato.');return}}const f=new Set(b.decisions.filter(x=>x.join).map(x=>x.bib));s=b.engine||{r:a.riders.map(x=>({...x,energy:x.attributes.STA,gpm:0,pts:0})),groups:[a.riders.map((x,i)=>f.has(x.bib)?i:-1).filter(i=>i>=0),a.riders.map((x,i)=>!f.has(x.bib)?i:-1).filter(i=>i>=0)].filter(g=>g.length),out:[],km:0,index:0,logs:[],done:false,results:[],staKm:0,staAudit:[],attackers:a.riders.map((x,i)=>f.has(x.bib)?i:-1).filter(i=>i>=0),officialRoad:true};route=[...Array.from({length:12},(_,i)=>({k:(i+1)*10,event:1})),...crsRoadMarks.map(([k,t])=>({k,...(t==='R'?{feed:1}:t==='S'?{sprint:1}:t==='G3'?{g:3}:{finish:1})}))].sort((a,b)=>a.k-b.k);terrainSegments=[[0,42,1],[42,44.3,2],[44.3,73.5,1],[73.5,75.8,2],[75.8,105,1],[105,107.3,2],[107.3,120.6,1]];$('crsOfficial').hidden=true;$('worldHome').hidden=true;$('raceHeader').hidden=false;$('raceMain').hidden=false;render()}
 function crsRoadEngineProfile(){let svg=$('raceMain').querySelector('svg');let tmp=document.createElement('div');tmp.innerHTML=crsRoadProfile({profileKm:s.km});let src=tmp.querySelector('svg');svg.innerHTML=src.innerHTML;svg.setAttribute('viewBox','0 0 1000 235');svg.insertAdjacentHTML('beforeend','<line id="marker" opacity="0"/>');$('progress').max=120.6;let h=$('raceHeader').querySelector('p');if(h)h.textContent='Tour Down Under · Tanunda · 120,6 km';}
-function crsRoadFeedActual(confirm=false){if(!s.feedPending){let ids=shuffle(s.groups.flat());s.feedPending={ids:ids.slice(0,Math.round(ids.length*.2)),rolls:{}}}let q=s.feedPending;for(let i of q.ids)if(!q.rolls[i])q.rolls[i]=die(6);let counts=[0,0,0],total=0;for(let i of s.groups.flat()){let before=R(i).energy,v=q.ids.includes(i)?crsFeedGain(q.rolls[i]):1,after=Math.min(A(i,'STA'),before+v);counts[after-before]++;total+=after-before;if(confirm){R(i).energy=after;audit(i,'Rifornimento +'+(after-before),before)}}if(confirm){delete s.feedPending;log('Rifornimento automatico · km '+s.km+' · recupero totale '+total+' STA · 0/+1/+2: '+counts.join('/'));render();return}let p=$('gpmpanel');p.hidden=false;p.innerHTML='<h2>Rifornimento automatico · km '+s.km+'</h2><p>80% +1 STA; 20% estratto: D6 1–2 = 0, 3–5 = +1, 6 = +2. Non superare STA iniziale.</p><p>Tutti i '+q.ids.length+' dadi sono stati lanciati automaticamente.</p><p>Recupero effettivo: '+counts[0]+' ciclisti 0 STA · '+counts[1]+' ciclisti +1 STA · '+counts[2]+' ciclisti +2 STA.</p><p>Totale recupero: '+total+' STA. Premi Continua per applicare il rifornimento e proseguire.</p>';$('next').textContent='Continua · rifornimento';$('next').disabled=false;autoSave()}
-async function crsRoadFeedRoll(i){if(crsVisualBusy||!s.feedPending||s.feedPending.rolls[i])return;const v=die(6);s.feedPending.rolls[i]=v;autoSave();await crsVisualDice([v],6);crsRoadFeedActual()}
+function crsRoadFeedActual(confirm=false){if(!s.feedPending){let ids=shuffle(s.groups.flat());s.feedPending={ids:ids.slice(0,Math.round(ids.length*.2)),rolls:{}}}let q=s.feedPending;for(let i of q.ids)if(!q.rolls[i])q.rolls[i]=die(6);let counts=[0,0,0],total=0;for(let i of s.groups.flat()){let before=R(i).energy,v=q.ids.includes(i)?crsFeedGain(q.rolls[i]):1,after=Math.min(A(i,'STA'),before+v);counts[after-before]++;total+=after-before;if(confirm){R(i).energy=after;audit(i,'Rifornimento +'+(after-before),before)}}if(confirm){delete s.feedPending;log('Rifornimento automatico · km '+s.km+' · recupero totale '+total+' STA · 0/+1/+2: '+counts.join('/'));render();return}let p=$('gpmpanel');p.hidden=false;p.innerHTML='<h2>Rifornimento automatico · km '+s.km+'</h2><p>80% +1 STA; 20% estratto: D6 1–2 = 0, 3–5 = +1, 6 = +2. Non superare STA iniziale.</p><p>Dettaglio D6</p>'+q.ids.map(i=>'<div>'+esc(name(i))+' · D6 '+q.rolls[i]+' · min('+A(i,'STA')+', '+R(i).energy+' + '+crsFeedGain(q.rolls[i])+') = '+Math.min(A(i,'STA'),R(i).energy+crsFeedGain(q.rolls[i]))+' STA</div>').join('')+'<p></p><p>Recupero effettivo: '+counts[0]+' ciclisti 0 STA · '+counts[1]+' ciclisti +1 STA · '+counts[2]+' ciclisti +2 STA.</p><p>Totale recupero: '+total+' STA. Premi Continua per applicare il rifornimento e proseguire.</p>';$('next').textContent='Continua · rifornimento';$('next').disabled=false;autoSave()}
+async function crsRoadFeedRoll(i){if(crsVisualBusy||!s.feedPending||s.feedPending.rolls[i])return;const v=die(6);s.feedPending.rolls[i]=v;autoSave();await crsVisualDice([v],6,'Rifornimento · +'+crsFeedGain(v)+' STA');crsRoadFeedActual()}
 function crsRoadThreshold(h){return h<=69?10:h<=73?7:h<=77?6:9}
-function crsRoadOpen(){const d=seasonRead(),a=d.active,b=a.road1,p=$('crsOfficial');if(b.rule!==33){p.hidden=false;$('worldHome').hidden=true;p.innerHTML='<h2>Nuova regola fuga · V3.56</h2><p>Ricomincia la tappa senza modificare il prologo.</p><button onclick="crsRoadReset()">RICOMINCIA TAPPA</button>';return}if(b.engine)return crsRoadEngineOpen();$('worldHome').hidden=true;p.hidden=false;const n=b.decisions.length,r=a.riders.find(r=>r.bib===b.deck[n]),f=b.decisions.filter(x=>x.join),h=r?.attributes.HIL,extra=h>=66&&h<=81,ready=!extra||b.pending?.bib===r?.bib,join=extra&&b.pending?.die>=crsRoadThreshold(h);const photo=x=>{const u=privatePhotos.get(String(x.firstcycling_id))||x.photo_url;return u?'<img style="width:76px;height:95px;object-fit:contain" src="'+esc(u)+'" alt="Foto ciclista" onerror="this.hidden=true">':''};p.innerHTML='<section class="panel tduBroadcast"><div class="tduTop"><b>CRS SPORT</b><span>TOUR DOWN UNDER 2026</span><strong>TANUNDA · 120,6 KM</strong></div><div class="tduNav"><button onclick="crsTduHome()">Homepage</button><button onclick="worldBackup()">Backup stagione</button><button onclick="crsRankOpen(&quot;gc&quot;)">Classifiche prologo</button><span>● SALVATO · '+n+'/40</span></div><h2>Fuga iniziale · 12 turni previsti · HILL / finale pianeggiante</h2><div style="background:#20394e;padding:16px;border-radius:10px"><h3>REGOLAMENTO · FASE 1 · FUGA INIZIALE</h3><p>1. Scopri una carta alla volta: 40 ciclisti in due mazzetti da 20, senza ripetizioni.</p><p>2. Controlla HIL (collina). Le fasce grigia e rossa restano nel gruppo senza dado. Le altre lanciano un D10.</p><table><tr><th>Fascia HIL</th><th>Valore</th><th>D10 per entrare in fuga</th><th>Probabilità</th></tr><tr><td>Grigio</td><td>50–65</td><td>Escluso</td><td>0%</td></tr><tr><td>Blu</td><td>66–69</td><td>10</td><td>10%</td></tr><tr><td>Verde</td><td>70–73</td><td>7–10</td><td>40%</td></tr><tr><td>Giallo</td><td>74–77</td><td>6–10</td><td>50%</td></tr><tr><td>Arancione</td><td>78–81</td><td>9–10</td><td>20%</td></tr><tr><td>Rosso</td><td>82–85</td><td>Escluso</td><td>0%</td></tr></table><p>3. Lancia il dado virtuale oppure inserisci il risultato del dado fisico. Se raggiunge la soglia il ciclista entra in fuga, altrimenti resta nel gruppo.</p><p>4. Conferma la decisione per salvare e scoprire la carta successiva. Nessun minimo o massimo di fuggitivi.</p></div><p>6 rifornimenti leggeri: 80% +1 STA; 20% D6 (1–2: 0; 3–5: +1; 6: +2).</p><div style="background:#20394e;padding:16px;border-radius:10px;margin:12px 0"><h2>21 gennaio 2026 · Tanunda – Tanunda</h2><p>Barossa Valley: circuito tra vigneti, tre ascese di Menglers Hill e finale favorevole ai velocisti. Collinare leggera · 120,6 km · 1541 m di dislivello · quota massima 502 m.</p><p>Menglers Hill: 2,16 km · media 3,9% · massima 13,3% · GPM categoria 3 (HILL).</p>'+crsRoadProfile(b)+'<p><a style="color:#f4d15b" href="https://tourdownunder.com.au/file-preview/?key=0ff0531e-e660-459b-aa1e-a35afb4f3411#page=1" target="_blank" rel="noopener">Apri mappa e altimetria ufficiali in una nuova scheda</a></p><table><tr><th>Evento</th><th>Km</th></tr><tr><td>Sprint Lyndoch</td><td>10,8</td></tr><tr><td>GPM 1 · HILL</td><td>44,3</td></tr><tr><td>Sprint Angaston</td><td>68,2</td></tr><tr><td>GPM 2 · HILL</td><td>75,8</td></tr><tr><td>Sprint Angaston</td><td>99,7</td></tr><tr><td>GPM 3 · HILL</td><td>107,3</td></tr><tr><td>Arrivo</td><td>120,6</td></tr></table><p>Rifornimenti: km 26,0 · 43,0 · 57,5 · 74,5 · 89,1 · 106,0.</p><small>Fonte: Santos Tour Down Under, scheda ufficiale Vanguard Stage 1. Motore dei turni ancora da completare.</small></div><div class="tduColumns"><div class="tduMain">'+(r?'<h3>Estrazione '+(Math.floor(n/20)+1)+'/2 · Carta '+(n%20+1)+'/20</h3><div class="tduRider">'+photo(r)+'<div><h1>'+esc(r.name)+'</h1><p>'+esc(r.team)+' · Dorsale '+r.bib+'</p><h2>HIL '+crsRating(h)+'</h2></div></div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+Object.entries(r.attributes).map(([k,v])=>'<div style="padding:8px;background:#20394e">'+esc(k)+' '+crsRating(v)+'</div>').join('')+'</div>'+'<p style="padding:12px;background:#20394e"><b>ISTRUZIONE PER QUESTO CICLISTA:</b> '+(!extra?'Fascia esclusa: nessun dado. Conferma per lasciare il ciclista nel gruppo.':ready?'Risultato registrato. Conferma la decisione per passare alla prossima carta.':'Lancia un D10: entra in fuga con '+(crsRoadThreshold(h)===10?'10':crsRoadThreshold(h)+'–10')+'. Con un risultato inferiore resta nel gruppo.')+'</p>'+(ready?'<h2>'+(join?'ENTRA IN FUGA':'RESTA NEL GRUPPO')+'</h2>'+(extra?'<p>Dado: '+b.pending.die+'</p>':'')+'<button class="tduAction" onclick="crsRoadConfirm()">CONFERMA E SCOPRI PROSSIMA CARTA</button>':'<p>Dado necessario: '+(crsRoadThreshold(h)===10?'10':crsRoadThreshold(h)+'–10')+'</p><button class="tduAction" onclick="crsRoadRoll()">LANCIA D10</button><input id="roadDie" type="number" min="1" max="10"><button onclick="crsRoadRoll(true)">Dado fisico</button>'):'<h2>Fuga completata</h2><button onclick="crsRoadEngineOpen()">PARTENZA · KM 10</button>')+'</div><aside class="tduLive"><h2>FUGA · '+f.length+'</h2><p>Rimasti nel gruppo tra gli estratti: '+(n-f.length)+' · Carte da scoprire: '+(40-n)+'</p>'+f.map(x=>{const q=a.riders.find(r=>r.bib===x.bib);return '<div style="display:flex;align-items:center;gap:8px">'+photo(q)+'<span>'+esc(q.name)+' · '+crsRating(x.hil)+'</span></div>'}).join('')+'</aside></div></section>'}
+function crsRoadOpen(){const d=seasonRead(),a=d.active,b=a.road1,p=$('crsOfficial');if(b.engine?.done&&b.rule!==33){crsRankOpen('gc');return}if(b.rule!==33){p.hidden=false;$('worldHome').hidden=true;p.innerHTML='<h2>Nuova regola fuga · V3.56</h2><p>Ricomincia la tappa senza modificare il prologo.</p><button onclick="crsRoadReset()">RICOMINCIA TAPPA</button>';return}if(b.engine?.done){crsRankOpen('gc');return}if(b.engine)return crsRoadEngineOpen();$('worldHome').hidden=true;p.hidden=false;const n=b.decisions.length,r=a.riders.find(r=>r.bib===b.deck[n]),f=b.decisions.filter(x=>x.join),h=r?.attributes.HIL,extra=h>=66&&h<=81,ready=!extra||b.pending?.bib===r?.bib,join=extra&&b.pending?.die>=crsRoadThreshold(h);const photo=x=>{const u=privatePhotos.get(String(x.firstcycling_id))||x.photo_url;return u?'<img style="width:76px;height:95px;object-fit:contain" src="'+esc(u)+'" alt="Foto ciclista" onerror="this.hidden=true">':''};p.innerHTML='<section class="panel tduBroadcast"><div class="tduTop"><b>CRS SPORT</b><span>TOUR DOWN UNDER 2026</span><strong>TANUNDA · 120,6 KM</strong></div><div class="tduNav"><button onclick="crsTduHome()">Homepage</button><button onclick="worldBackup()">Backup stagione</button><button onclick="crsRankOpen(&quot;gc&quot;)">Classifiche prologo</button><span>● SALVATO · '+n+'/40</span></div><h2>Fuga iniziale · 12 turni previsti · HILL / finale pianeggiante</h2><div style="background:#20394e;padding:16px;border-radius:10px"><h3>REGOLAMENTO · FASE 1 · FUGA INIZIALE</h3><p>1. Scopri una carta alla volta: 40 ciclisti in due mazzetti da 20, senza ripetizioni.</p><p>2. Controlla HIL (collina). Le fasce grigia e rossa restano nel gruppo senza dado. Le altre lanciano un D10.</p><table><tr><th>Fascia HIL</th><th>Valore</th><th>D10 per entrare in fuga</th><th>Probabilità</th></tr><tr><td>Grigio</td><td>50–65</td><td>Escluso</td><td>0%</td></tr><tr><td>Blu</td><td>66–69</td><td>10</td><td>10%</td></tr><tr><td>Verde</td><td>70–73</td><td>7–10</td><td>40%</td></tr><tr><td>Giallo</td><td>74–77</td><td>6–10</td><td>50%</td></tr><tr><td>Arancione</td><td>78–81</td><td>9–10</td><td>20%</td></tr><tr><td>Rosso</td><td>82–85</td><td>Escluso</td><td>0%</td></tr></table><p>3. Lancia il dado virtuale oppure inserisci il risultato del dado fisico. Se raggiunge la soglia il ciclista entra in fuga, altrimenti resta nel gruppo.</p><p>4. Conferma la decisione per salvare e scoprire la carta successiva. Nessun minimo o massimo di fuggitivi.</p></div><p>6 rifornimenti leggeri: 80% +1 STA; 20% D6 (1–2: 0; 3–5: +1; 6: +2).</p><div style="background:#20394e;padding:16px;border-radius:10px;margin:12px 0"><h2>21 gennaio 2026 · Tanunda – Tanunda</h2><p>Barossa Valley: circuito tra vigneti, tre ascese di Menglers Hill e finale favorevole ai velocisti. Collinare leggera · 120,6 km · 1541 m di dislivello · quota massima 502 m.</p><p>Menglers Hill: 2,16 km · media 3,9% · massima 13,3% · GPM categoria 3 (HILL).</p>'+crsRoadProfile(b)+'<p><a style="color:#f4d15b" href="https://tourdownunder.com.au/file-preview/?key=0ff0531e-e660-459b-aa1e-a35afb4f3411#page=1" target="_blank" rel="noopener">Apri mappa e altimetria ufficiali in una nuova scheda</a></p><table><tr><th>Evento</th><th>Km</th></tr><tr><td>Sprint Lyndoch</td><td>10,8</td></tr><tr><td>GPM 1 · HILL</td><td>44,3</td></tr><tr><td>Sprint Angaston</td><td>68,2</td></tr><tr><td>GPM 2 · HILL</td><td>75,8</td></tr><tr><td>Sprint Angaston</td><td>99,7</td></tr><tr><td>GPM 3 · HILL</td><td>107,3</td></tr><tr><td>Arrivo</td><td>120,6</td></tr></table><p>Rifornimenti: km 26,0 · 43,0 · 57,5 · 74,5 · 89,1 · 106,0.</p><small>Fonte: Santos Tour Down Under, scheda ufficiale Vanguard Stage 1. Motore dei turni ancora da completare.</small></div><div class="tduColumns"><div class="tduMain">'+(r?'<h3>Estrazione '+(Math.floor(n/20)+1)+'/2 · Carta '+(n%20+1)+'/20</h3><div class="tduRider">'+photo(r)+'<div><h1>'+esc(r.name)+'</h1><p>'+esc(r.team)+' · Dorsale '+r.bib+'</p><h2>HIL '+crsRating(h)+'</h2></div></div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+Object.entries(r.attributes).map(([k,v])=>'<div style="padding:8px;background:#20394e">'+esc(k)+' '+crsRating(v)+'</div>').join('')+'</div>'+'<p style="padding:12px;background:#20394e"><b>ISTRUZIONE PER QUESTO CICLISTA:</b> '+(!extra?'Fascia esclusa: nessun dado. Conferma per lasciare il ciclista nel gruppo.':ready?'Risultato registrato. Conferma la decisione per passare alla prossima carta.':'Lancia un D10: entra in fuga con '+(crsRoadThreshold(h)===10?'10':crsRoadThreshold(h)+'–10')+'. Con un risultato inferiore resta nel gruppo.')+'</p>'+(ready?'<h2>'+(join?'ENTRA IN FUGA':'RESTA NEL GRUPPO')+'</h2>'+(extra?'<p>Dado: '+b.pending.die+'</p>':'')+'<button class="tduAction" onclick="crsRoadConfirm()">CONFERMA E SCOPRI PROSSIMA CARTA</button>':'<p>Dado necessario: '+(crsRoadThreshold(h)===10?'10':crsRoadThreshold(h)+'–10')+'</p><button class="tduAction" onclick="crsRoadRoll()">LANCIA D10</button><input id="roadDie" type="number" min="1" max="10"><button onclick="crsRoadRoll(true)">Dado fisico</button>'):'<h2>Fuga completata</h2><button onclick="crsRoadEngineOpen()">PARTENZA · KM 10</button>')+'</div><aside class="tduLive"><h2>FUGA · '+f.length+'</h2><p>Rimasti nel gruppo tra gli estratti: '+(n-f.length)+' · Carte da scoprire: '+(40-n)+'</p>'+f.map(x=>{const q=a.riders.find(r=>r.bib===x.bib);return '<div style="display:flex;align-items:center;gap:8px">'+photo(q)+'<span>'+esc(q.name)+' · '+crsRating(x.hil)+'</span></div>'}).join('')+'</aside></div></section>'}
 
-async function crsTduRoll(physical=false){if(crsVisualBusy)return;try{const d=seasonRead(),a=d.active;if(a?.id!=='tdu-2026'||a.stage!==0||a.pendingPrologue)return;const r=a.riders.find(r=>!a.results[r.bib]);if(!r)return;const d1=physical?Number($('tduD1').value):1+Math.floor(Math.random()*10),d2=physical?Number($('tduD2').value):1+Math.floor(Math.random()*10);if(![d1,d2].every(v=>Number.isInteger(v)&&v>=1&&v<=10))throw Error('Dadi da 1 a 10');const prl=r.attributes.PRL,total=prl+d1+d2;a.pendingPrologue={bib:r.bib,prl,d1,d2,total,seconds:330-total};seasonWrite(d);if(!physical)await crsVisualDice([d1,d2],10);crsTduOpen()}catch(e){alert(e.message)}}
+async function crsTduRoll(physical=false){if(crsVisualBusy)return;try{const d=seasonRead(),a=d.active;if(a?.id!=='tdu-2026'||a.stage!==0||a.pendingPrologue)return;const r=a.riders.find(r=>!a.results[r.bib]);if(!r)return;const d1=physical?Number($('tduD1').value):1+Math.floor(Math.random()*10),d2=physical?Number($('tduD2').value):1+Math.floor(Math.random()*10);if(![d1,d2].every(v=>Number.isInteger(v)&&v>=1&&v<=10))throw Error('Dadi da 1 a 10');const prl=r.attributes.PRL,total=prl+d1+d2;a.pendingPrologue={bib:r.bib,prl,d1,d2,total,seconds:330-total};seasonWrite(d);if(!physical)await crsVisualDice([d1,d2],10,'Prologo · 330 − (PRL '+prl+' + '+d1+' + '+d2+') = '+(330-total)+' s');crsTduOpen()}catch(e){alert(e.message)}}
 function crsTduConfirm(){try{const d=seasonRead(),a=d.active,v=a?.pendingPrologue;if(a?.id!=='tdu-2026'||a.stage!==0||!v||a.results[v.bib])return;a.results[v.bib]={...v};a.lastPrologue={...v};delete a.pendingPrologue;seasonWrite(d);crsTduOpen()}catch(e){alert(e.message)}}
 function crsTduHome(){$('crsOfficial').hidden=true;$('worldHome').hidden=false;seasonSummary()}
 
