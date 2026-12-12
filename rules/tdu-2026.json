@@ -1,0 +1,68 @@
+{
+  "raceId": "tdu-2026",
+  "year": 2026,
+  "status": "draft",
+  "enabled": false,
+  "sources": [
+    "https://www.procyclingstats.com/race/tour-down-under/2026/stage-1",
+    "https://tourdownunder.com.au/race/jerseys-and-classifications"
+  ],
+  "candidateRules": {
+    "bonuses": {
+      "prologue": [],
+      "intermediate": [
+        3,
+        2,
+        1
+      ],
+      "finish": [
+        10,
+        6,
+        4
+      ]
+    },
+    "uciStage": [
+      60,
+      40,
+      30,
+      25,
+      20,
+      15,
+      10,
+      8,
+      5,
+      2
+    ],
+    "sprintIntermediate": [
+      3,
+      2,
+      1
+    ],
+    "tanundaFinish": [
+      30,
+      25,
+      22,
+      19,
+      17,
+      15,
+      13,
+      11,
+      9,
+      7,
+      5,
+      4,
+      3,
+      2,
+      1
+    ]
+  },
+  "pendingVerification": [
+    "all candidate rules against primary sources",
+    "GPM scales",
+    "stage-specific sprint scales",
+    "UCI final GC",
+    "tie breaks",
+    "team classification",
+    "time limits"
+  ]
+}
