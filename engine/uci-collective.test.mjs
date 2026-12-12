@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {collectiveRanking} from './uci-collective.mjs';
+const roster=[{riderId:'a',teamId:'X',nationId:'I'},{riderId:'b',teamId:'X',nationId:'F'},{riderId:'c',teamId:'Y',nationId:'I'}];
+const entries=[{eventId:'1',riderId:'a',points:10},{eventId:'2',riderId:'a',points:20},{eventId:'1',riderId:'b',points:15},{eventId:'1',riderId:'c',points:25}];
+test('team limit applies after rider aggregation',()=>assert.deepEqual(collectiveRanking(entries,roster,{field:'teamId',limit:1}).map(r=>[r.id,r.points]),[['X',30],['Y',25]]));
+test('nation aggregation',()=>assert.deepEqual(collectiveRanking(entries,roster,{field:'nationId',limit:2}).map(r=>[r.id,r.points]),[['I',55],['F',15]]));
+test('rejects missing membership',()=>assert.throws(()=>collectiveRanking(entries,[],{field:'teamId',limit:2})));
+test('rejects invalid limits',()=>assert.throws(()=>collectiveRanking(entries,roster,{field:'teamId',limit:0})));
+test('rejects duplicate awards',()=>assert.throws(()=>collectiveRanking([...entries,entries[0]],roster,{field:'teamId',limit:2})));
