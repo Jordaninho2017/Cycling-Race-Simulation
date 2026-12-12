@@ -80,7 +80,7 @@ with sync_playwright() as pw:
     assert not errors, errors
     page.set_default_timeout(5000)
     page.evaluate("seasonContinue()")
-    page.get_by_text("INIZIA TAPPA 2", exact=False).first.click()
+    page.locator("#card").get_by_text("INIZIA TAPPA 2", exact=False).first.click()
     assert page.evaluate("seasonRead().active.road2.deck.length")==40, errors
     page.evaluate("""async ()=>{
       for(let j=0;j<40;j++){
