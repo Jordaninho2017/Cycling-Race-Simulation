@@ -96,7 +96,16 @@ with sync_playwright() as pw:
     page.evaluate("seasonContinue()")
     assert page.evaluate("s.km===10&&s.pendingEvent.roll===null")
     assert page.evaluate("officialDeck(s,s.pendingEvent)===4")
-    page.evaluate("setEventRoll(100);crsOfficialEventApply();advance()")
+    page.evaluate("setEventRoll(2)")
+    page.locator("#groupPhysical").fill("1")
+    page.get_by_role("button", name="Conferma D100 gruppo fisico").click()
+    assert page.evaluate("s.pendingEvent.groupDraw.index===0&&!s.pendingEvent.official")
+    page.reload()
+    page.evaluate("seasonContinue()")
+    assert page.evaluate("s.pendingEvent.groupDraw.dice.join()==='1'&&!s.pendingEvent.official")
+    page.locator("#gpmpanel").get_by_role("button", name="CONTINUA", exact=True).click()
+    assert page.evaluate("s.pendingEvent.official.need===6")
+    page.evaluate("crsOfficialEventDie(1);crsOfficialEventApply();advance()")
     page.evaluate("""()=>{
         const i=s.groups.flat().find(i=>!s.pendingGpm.autoRolls?.[i]);
         gpmRoll(i,7);

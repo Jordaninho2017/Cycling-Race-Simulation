@@ -40,3 +40,12 @@ test('preserve reviews and previous draws while routing new draws to MM/MM',()=>
  assert.equal(deck({stage:2},{roll:44,official:{deck:1}}),1);
  assert.equal(deck({stage:2},{roll:44,drawnDeck:4}),4);
 });
+test('selection, attack and mechanical events affect the drawn group only',()=>{
+ const base=Array.from({length:6},(_,i)=>({name:'R'+i,attributes:{ATT:85,MM:85,FLA:i===0?60:80,RES:70}}));
+ for(const type of ['split','strong','attack','mechanical']){
+  const result=calc({type,attr:'MM'},base,[[0,1],[2,3,4,5]],base.map(()=>70),'FLA',10,n=>n,()=>0.5,0);
+  assert.equal(result.groups[0].length,1);
+  assert.ok(result.groups.some(g=>g.slice(0,4).join()==='2,3,4,5'));
+  assert.ok(result.energy.slice(2).every(v=>v===70));
+ }
+});

@@ -40,3 +40,9 @@ Ogni numero indica quante posizioni su 100 sono riservate alla famiglia. Le freq
 | 8 Pavé |20|10|20|25|5|15|5|0|
 
 Uraidla usa il tipo 5 per le nuove estrazioni. La guida ufficiale descrive una curva e uno strappo finale. La volata usa 60% MM, 20% SPR e 20% ACC prima di penalità STA e D10. Le carte già estratte e le volate iniziate con la versione precedente mantengono le regole originarie. Restano invariati i GPM di prima categoria su MTN e gli sprint intermedi.
+
+## V3.56.3 · Estrazione del gruppo nelle tappe ufficiali
+
+Una nuova carta con bersaglio variabile richiede un D100 fisico o virtuale. Ogni gruppo idoneo riceve 90/n + 10 × ciclisti del gruppo / totale idonei punti percentuali. Si arrotonda con il metodo dei maggiori resti, in ordine di corsa a parità di resto. Oltre 100 gruppi si combinano due D100 per mantenere tutti estraibili. Il risultato resta in attesa di CONTINUA anche dopo la riapertura.
+
+Attacchi, selezioni, protezione e vento laterale richiedono almeno due corridori. Cadute, crisi fisica e guasti includono gli isolati. Per l'inseguimento si esclude la testa. Le carte con bersaglio prefissato o generale conservano le proprie regole. La verifica delle caratteristiche avviene nel gruppo estratto, senza ripescaggio. Le carte già estratte nelle versioni precedenti restano con il criterio originale. Il laboratorio isolato mantiene le sue prove precedenti.
