@@ -78,5 +78,86 @@ with sync_playwright() as pw:
           JSON.stringify(s.results)===JSON.stringify(original.results);
     }""")
     assert not errors, errors
+    page.set_default_timeout(5000)
+    page.evaluate("seasonContinue()")
+    page.get_by_text("INIZIA TAPPA 2", exact=False).first.click()
+    assert page.evaluate("seasonRead().active.road2.deck.length")==40, errors
+    page.evaluate("""async ()=>{
+      for(let j=0;j<40;j++){
+        const input=document.getElementById('roadDie');
+        if(input){input.value='6';await crsRoadRoll(true)}
+        crsRoadConfirm();
+      }
+    }""")
+    page.get_by_text("PARTENZA · KM 10",exact=True).click()
+    assert page.evaluate("s.stage===2&&s.km===0&&route.length===26"), errors
+    page.evaluate("advance()")
+    page.reload()
+    page.evaluate("seasonContinue()")
+    assert page.evaluate("s.km===10&&s.pendingEvent.roll===null")
+    page.evaluate("setEventRoll(100);crsOfficialEventApply();advance()")
+    page.evaluate("""()=>{
+        const i=s.groups.flat().find(i=>!s.pendingGpm.autoRolls?.[i]);
+        gpmRoll(i,7);
+    }""")
+    assert page.evaluate("s.pendingGpm.reviewRider!=null")
+    with page.expect_download() as save:
+        page.evaluate("worldBackup(true)")
+    mid=json.loads(save.value.path().read_text())
+    page.evaluate("d=>seasonRestore(new File([JSON.stringify(d)],'stage2.json'))",mid)
+    page.reload()
+    page.evaluate("seasonContinue()")
+    assert page.evaluate("s.pendingGpm.rolls[s.pendingGpm.reviewRider]===7")
+    page.evaluate("crsGpmContinue()")
+    # Accelerate only the isolated test. The game itself waits for user input.
+    for j in range(65):
+        status=page.evaluate("""()=>{
+          if(s.done)return 'done';
+          if(s.sprintReview)crsSprintReviewContinue();
+          else if(s.pendingEvent){
+            setEventRoll(100);
+            const o=s.pendingEvent.official;
+            if(o.need)throw Error('wrong fixture card '+o.need.need);
+            crsOfficialEventApply();
+          }else if(s.pendingGpm){
+            const q=s.pendingGpm;
+            for(const i of s.groups.flat())q.rolls[i]??=i%10+1;
+            advance();
+          }else if(s.pendingGap){
+            while(s.pendingGap){
+              setGapDie(30);advance();setGapDie(22);advance();
+            }
+          }else advance();
+          const saved=seasonRead().active.road2.engine;
+          if(saved.km!==s.km||saved.index!==s.index||saved.done!==s.done)throw Error('autosave '+s.km);
+          return s.km;
+        }""")
+        if status=='done':
+            break
+    assert status=='done', status
+    page.reload()
+    page.evaluate("seasonContinue()")
+    assert page.evaluate("""()=>{
+     const d=seasonRead(),info=crsRankData(d);
+     return [info.rows.length,info.second.passages.length,info.points.reduce((n,r)=>n+r.points,0),info.rec.bonuses.reduce((n,r)=>n+r.bonusCs,0),d.active.road2.engine.km]
+    }""")==[140,6,675,7000,148.1]
+    assert page.evaluate("seasonRead().active.road1")==season["active"]["road1"]
+    assert page.evaluate("seasonRead().active.results")==season["active"]["results"]
+    assert not errors, errors
+
+    page.evaluate("crsRankOpen('uraidla')")
+    assert page.locator('#card tbody tr').count()==140
+    with page.expect_popup() as popup:
+        page.evaluate("crsRankPrint()")
+    paper=popup.value
+    paper.wait_for_load_state()
+    assert 'Dopo Uraidla' in paper.locator('body').inner_text()
+    assert paper.pdf(format='A4').startswith(b'%PDF')
+    with page.expect_download() as save:
+        page.evaluate("worldBackup()")
+    final=json.loads(save.value.path().read_text())
+    page.evaluate("d=>seasonRestore(new File([JSON.stringify(d)],'finish.json'))",final)
+    assert page.evaluate('seasonRead().active')==final['active']
+    assert not errors, errors
     browser.close()
     print("OK: V3.55, restore, export, protected save, dice, finish, PDF and", len(keys), "views")

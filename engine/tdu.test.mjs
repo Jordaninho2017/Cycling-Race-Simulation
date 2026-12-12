@@ -77,3 +77,46 @@ test('verified scales are required and archive contributes without promoting act
  assert.equal(x.points[0].points,170);
  assert.equal(x.cutoff,'2026-01-20');
 });
+
+import {uraidlaRoute,validateUraidlaSave} from './uraidla.mjs';
+function finishedSecond(){
+ const a=fixture(),r=a.riders;
+ const results=r.map((_,i)=>({i,time:i}));
+ const sprintHistory=rules.stages[2].events.map(({kind,category,km,points})=>({
+  km,title:kind==='finish'?'Arrivo finale':kind==='sprint'?'Traguardo volante':'GPM · categoria '+category,
+  rows:points.map((points,i)=>({i,points}))
+ }));
+ a.road2={engine:{r,results,out:[],done:true,km:148.1,sprintHistory}};
+ return a;
+}
+test('Uraidla route preserves both km 10 actions in order',()=>{
+ const route=uraidlaRoute(rules.stages[2]);
+ assert.deepEqual(route.slice(0,2),[{k:10,event:1},{k:10,g:2}]);
+ assert.deepEqual(route.filter(x=>x.g).map(x=>[x.k,x.g]),[[10,2],[74.5,1],[135.2,1]]);
+ assert.deepEqual(route.filter(x=>x.sprint).map(x=>x.k),[49.4,87.4]);
+ assert.deepEqual(route.at(-1),{k:148.1,finish:1});
+});
+test('Uraidla cumulatives, bonuses and idempotence',()=>{
+ const a=finishedSecond(),before=JSON.stringify(a),x=run(a);
+ assert.deepEqual(run(a),x);assert.equal(JSON.stringify(a),before);
+ assert.equal(x.rec.bonuses.reduce((n,r)=>n+r.bonusCs,0),7000);
+ assert.equal(x.points.reduce((n,r)=>n+r.points,0),675);
+ assert.equal(x.gpm.reduce((n,r)=>n+r.points,0),30+16+46);
+ assert.equal(x.sprint.reduce((n,r)=>n+r.points,0),201+12+rules.stages[2].events.at(-1).points.reduce((a,b)=>a+b));
+ assert.equal(x.raceTeams[0].places.length,3);
+});
+test('unfinished stage leaves Tanunda intact and inconsistent saves fail closed',()=>{
+ const a=finishedSecond(),e=a.road2.engine;
+ e.done=false;
+ assert.deepEqual(run(a).rows,run(fixture()).rows);
+ assert.throws(()=>validateUraidlaSave(a,rules.stages[2]));
+ e.done=true;e.sprintHistory[0].rows[0].points++;
+ assert.throws(()=>run(a));
+});
+test('withdrawals are excluded from GC but retained in prior results',()=>{
+ const a=finishedSecond(),e=a.road2.engine;
+ e.out.push(e.results.pop().i);e.sprintHistory.at(-1).rows.pop();
+ const x=run(a);
+ assert.equal(x.rows.length,14);
+ assert.equal(x.rec.stages[1].results.length,15);
+});
