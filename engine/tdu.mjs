@@ -1,3 +1,4 @@
+import {roadStarters} from './dns.mjs';
 import {generalClassification} from './classifications.mjs';
 import {uraidlaResults,uraidlaStarters} from './uraidla.mjs';
 import {calculateAwards} from './awards.mjs';
@@ -43,11 +44,14 @@ export function tduTables(a,rules,season={}){
   r.young=rules.youngBibs.includes(r.bib);
  }
  const second=road&&a.road2?.engine?.done?uraidlaResults(a.road2.engine,rules.stages[2],uraidlaStarters(a),rules.bonuses):null;
- const tanundaLeader=rec?.rows[0].bib;
- if(second){
-  rec.stages.push(second);
+ const third=second&&a.road3?.engine?.done?uraidlaResults(a.road3.engine,rules.stages[3],roadStarters(a,3),rules.bonuses):null;
+ const later=[second,third].filter(Boolean),marks=later.flatMap(stage=>stage.passages);
+ const leaders=[pro[0]?.bib,rec?.rows[0].bib];
+ for(const stage of later){
+  rec.stages.push(stage);
   rec.rows=generalClassification(rec.stages);
-  for(const {bib,bonusCs} of second.totals)if(bonusCs){
+  leaders.push(rec.rows[0].bib);
+  for(const {bib,bonusCs} of stage.totals)if(bonusCs){
    const prev=rec.bonuses.find(r=>r.bib===bib);
    if(prev)prev.bonusCs+=bonusCs;
    else rec.bonuses.push({bib,bonusCs});
@@ -66,11 +70,11 @@ export function tduTables(a,rules,season={}){
  const credit=(eventId,bib,points)=>entries.push({raceId:a.id,eventId,riderId:riderId(byBib.get(bib)),points});
  if(complete)stages.forEach((stage,i)=>{
   stage.slice(0,rules.uciStage.length).forEach(({bib},j)=>credit('stage'+i,bib,rules.uciStage[j]));
-  credit('leader'+i,i===2?rows[0].bib:i?tanundaLeader:pro[0].bib,rules.uciLeaderPerStage);
+  credit('leader'+i,leaders[i],rules.uciLeaderPerStage);
  });
  const archive=(season.archive??[]).filter(r=>r.uci).map(r=>({...r.uci,id:r.id}));
  const active=complete?{id:a.id,editionKey:'tdu',season:2026,entries}:null;
- const asOf=a?.id==='tdu-2026'?(second?'2026-01-22':road?'2026-01-21':'2026-01-20'):season.rankingDate??'2026-01-01';
+ const asOf=a?.id==='tdu-2026'?(third?'2026-01-23':second?'2026-01-22':road?'2026-01-21':'2026-01-20'):season.rankingDate??'2026-01-01';
  const calendar=uciCalendar(archive,active,[...people.values()],asOf);
  const tanunda=rules.stages[1];
  const scales=Object.fromEntries(tanunda.events.map(e=>[e.kind,e.points]));
@@ -86,15 +90,15 @@ export function tduTables(a,rules,season={}){
  function jersey(passages,key){
   if(!passages)return [];
   const scores=rows.map(({bib,name,team},gc)=>({
-   bib,name,team,gc,points:(totals.find(t=>t.bib===bib)?.[key]??0)+(second?.totals.find(t=>t.bib===bib)?.[key]??0),
-   first:key==='gpm'?second?.passages.filter(p=>p.category==='1'&&p.order[0]===bib).length??0:0,
-   next:key==='gpm'?second?.passages.filter(p=>p.category==='2'&&p.order[0]===bib).length??0:0,
-   wins:passages.filter(order=>order[0]===bib).length+(second?.passages.filter(p=>p.kind===key&&p.order[0]===bib).length??0),
+   bib,name,team,gc,points:(totals.find(t=>t.bib===bib)?.[key]??0)+later.reduce((n,stage)=>n+(stage.totals.find(t=>t.bib===bib)?.[key]??0),0),
+   first:key==='gpm'?marks.filter(p=>p.category==='1'&&p.order[0]===bib).length??0:0,
+   next:key==='gpm'?marks.filter(p=>p.category==='2'&&p.order[0]===bib).length??0:0,
+   wins:passages.filter(order=>order[0]===bib).length+(marks.filter(p=>p.kind===key&&p.order[0]===bib).length??0),
    stageWins:key==='sprint'?stages.filter(stage=>stage[0].bib===bib).length:0
   }));
   return scores.filter(r=>r.points).sort((x,y)=>y.points-x.points||y.stageWins-x.stageWins||y.first-x.first||y.next-x.next||y.wins-x.wins||x.gc-y.gc);
  }
- return {second,field:pro,started:!!a?.road2,originalField,scales,rows,road,complete,rec,...calendar.provisional,
+ return {third,second,field:pro,started:!!a?.road2,originalField,scales,rows,road,complete,rec,...calendar.provisional,
   published:calendar.published,cutoff:calendar.cutoff,consolidated:calendar.published.points,
   raceTeams:complete?teamTimes(stages,rows):[],sprint:jersey(rec?.podiums,'sprint'),gpm:jersey(rec?.climbs,'gpm')};
 }
