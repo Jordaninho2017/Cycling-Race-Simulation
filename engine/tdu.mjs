@@ -1,5 +1,5 @@
 import {generalClassification} from './classifications.mjs';
-import {uraidlaResults} from './uraidla.mjs';
+import {uraidlaResults,uraidlaStarters} from './uraidla.mjs';
 import {calculateAwards} from './awards.mjs';
 import {recoverTanunda} from './tanunda-recovery.mjs';
 import {uciCalendar} from './uci-calendar.mjs';
@@ -42,7 +42,7 @@ export function tduTables(a,rules,season={}){
   r.team=rules.teamsByBibBlock[Math.floor(r.bib/10)];
   r.young=rules.youngBibs.includes(r.bib);
  }
- const second=road&&a.road2?.engine?.done?uraidlaResults(a.road2.engine,rules.stages[2],a.riders,rules.bonuses):null;
+ const second=road&&a.road2?.engine?.done?uraidlaResults(a.road2.engine,rules.stages[2],uraidlaStarters(a),rules.bonuses):null;
  const tanundaLeader=rec?.rows[0].bib;
  if(second){
   rec.stages.push(second);
@@ -81,7 +81,7 @@ export function tduTables(a,rules,season={}){
   events.push({id:'a',type:'finish',order:stages[1].map(r=>r.bib)});
  }
  const totals=calculateAwards(events,{...tanunda,events:{
-  sprint:{sprint:scales.sprint},gpm:{gpm:scales.gpm},finish:{sprint:scales.finish.slice(0,rows.length)}
+  sprint:{sprint:scales.sprint},gpm:{gpm:scales.gpm},finish:{sprint:scales.finish.slice(0,stages[1]?.length??0)}
  }});
  function jersey(passages,key){
   if(!passages)return [];

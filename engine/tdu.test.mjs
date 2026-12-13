@@ -120,3 +120,26 @@ test('withdrawals are excluded from GC but retained in prior results',()=>{
  assert.equal(x.rows.length,14);
  assert.equal(x.rec.stages[1].results.length,15);
 });
+import {uraidlaStarters} from './uraidla.mjs';
+test('Tanunda DNF stays in prologue but cannot restart in Uraidla',()=>{
+ const a=finishedSecond(),e=a.road1.engine,b=a.road2.engine;
+ e.out=[e.results.pop().i];
+ e.r[14].pts-=legacyFinish[14];
+ b.r=uraidlaStarters(a);
+ b.results.pop();
+ b.sprintHistory.at(-1).rows.pop();
+ const x=run(a);
+ assert.deepEqual(x.rec.stages.map(s=>s.results.length),[15,14,14]);
+ assert.ok(!x.rows.some(r=>r.bib===15));
+ e.out=[0];
+ assert.throws(()=>run(a));
+});
+test('DNS and DNF across two stages preserve historical placings',()=>{
+ const a=finishedSecond(),e=a.road1.engine,b=a.road2.engine;
+ a.dns={1:{roll:41,bibs:[15]},2:{roll:70,bibs:[13]}};
+ e.results.pop();e.r.pop();
+ e.out=[e.results.pop().i];e.r[13].pts-=legacyFinish[13];
+ b.r=uraidlaStarters(a);
+ b.results.length=12;b.sprintHistory.at(-1).rows.length=12;
+ assert.deepEqual(run(a).rec.stages.map(s=>s.results.length),[15,13,12]);
+});

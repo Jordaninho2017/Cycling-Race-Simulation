@@ -1,3 +1,4 @@
+import {roadStarters} from './dns.mjs';
 import {calculateAwards} from './awards.mjs';
 
 export function uraidlaRoute(stage){
@@ -34,17 +35,20 @@ export function uraidlaResults(e,stage,riders,bonuses){
  return {id:'uraidla',results,totals,passages};
 }
 
+export function uraidlaStarters(a){return roadStarters(a,2)}
+
 export function validateUraidlaSave(a,stage){
+ const starters=uraidlaStarters(a);
  const b=a.road2,e=b.engine;
  const fail=()=>{throw Error('Backup Uraidla incompleto o incoerente')};
  if(a.id!=='tdu-2026'||!a.road1?.engine?.done||b.stage!==2||b.rule!==33||!Array.isArray(b.deck)||
-    b.deck.length!==40||new Set(b.deck).size!==40||b.deck.some(bib=>!a.riders.some(x=>x.bib===bib))||
+    b.deck.length!==40||new Set(b.deck).size!==40||b.deck.some(bib=>!starters.some(x=>x.bib===bib))||
     !Array.isArray(b.decisions)||b.decisions.length>40||b.decisions.some((x,i)=>x.bib!==b.deck[i])||
     (b.pending&&(b.pending.bib!==b.deck[b.decisions.length]||!Number.isInteger(b.pending.die)||b.pending.die<1||b.pending.die>10)))fail();
  if(!e)return;
  const route=uraidlaRoute(stage);
  if(b.decisions.length!==40||!e.officialRoad||e.stage!==2||!e.startDeck||b.deck.some((v,i)=>v!==e.startDeck[i])||
-    e.r.length!==a.riders.length||e.r.some((r,i)=>r.bib!==a.riders[i].bib)||
+    e.r.length!==starters.length||e.r.some((r,i)=>r.bib!==starters[i].bib)||
     !Number.isInteger(e.index)||e.index<0||e.index>route.length||e.km!==(e.index?route[e.index-1].k:0))fail();
  const ids=e.groups.flat().concat(e.out);
  if(ids.length!==e.r.length||new Set(ids).size!==ids.length||ids.some(i=>!Number.isInteger(i)||!e.r[i]))fail();

@@ -81,6 +81,9 @@ with sync_playwright() as pw:
     page.set_default_timeout(5000)
     page.evaluate("seasonContinue()")
     page.locator("#card").get_by_text("INIZIA TAPPA 2", exact=False).first.click()
+    page.locator("#dnsDie").fill("40")
+    page.get_by_role("button",name="Conferma dado fisico",exact=True).click()
+    page.get_by_role("button",name="CONFERMA E VAI ALLA FUGA").click()
     assert page.evaluate("seasonRead().active.road2.deck.length")==40, errors
     page.evaluate("""async ()=>{
       for(let j=0;j<40;j++){

@@ -49,3 +49,14 @@ test('selection, attack and mechanical events affect the drawn group only',()=>{
   assert.ok(result.energy.slice(2).every(v=>v===70));
  }
 });
+test('new road draws increase retirements without changing saved rolls',()=>{
+ const simulate=(type,v,retirementRule=2)=>calc({type,retirementRule},[{name:'A'},{name:'B'}],[[0,1]],[70,70],'HIL',10,()=>v,()=>0);
+ for(const type of ['single','crash','front','crisis']){
+  const v=['single','crash'].includes(type)?2:6;
+  assert.equal(simulate(type,v,1).out.length,0);
+  const x=simulate(type,v);
+  assert.equal(x.out.length,type==='crash'?2:1);
+  assert.equal(x.groups.flat().length+x.out.length,2);
+  assert.equal(simulate(type,v===2?3:5).out.length,0);
+ }
+});

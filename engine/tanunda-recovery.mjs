@@ -1,3 +1,4 @@
+import {roadStarters} from './dns.mjs';
 import {generalClassification} from './classifications.mjs';
 
 // The saved scales are evidence for reconciliation, not official jersey rules.
@@ -49,9 +50,11 @@ function reconcile(e,key,kms,scale,finish){
 }
 export function recoverTanunda(a){
  const e=a.road1.engine;
- const roster=new Set(a.riders.map(r=>r.bib));
- if(!e.done||e.km!==120.6||e.results.length!==a.riders.length||e.r.length!==e.results.length||
-    new Set(e.results.map(r=>r.i)).size!==e.r.length||new Set(e.r.map(r=>r.bib)).size!==e.r.length||
+ const roster=new Set(roadStarters(a,1).map(r=>r.bib));
+ const ids=e.results.map(r=>r.i).concat(e.out??[]);
+ if(!e.done||e.km!==120.6||!e.results.length||e.r.length!==roster.size||
+    ids.length!==e.r.length||new Set(ids).size!==ids.length||ids.some(i=>!Number.isInteger(i)||!e.r[i]||!roster.has(e.r[i].bib))||
+    new Set(e.r.map(r=>r.bib)).size!==e.r.length||
     e.results.some(({i,time},j)=>!Number.isInteger(i)||!roster.has(e.r[i]?.bib)||!Number.isFinite(time)||time<0||(j&&time<e.results[j-1].time)))throw Error('Arrivo non valido');
  const finals=(e.sprintHistory??[]).filter(h=>h.title==='Arrivo finale');
  if(finals.length>1||finals.some(h=>h.rows.length!==e.results.length||h.rows.some((r,j)=>r.i!==e.results[j].i)))throw Error('Ordine di arrivo incoerente');

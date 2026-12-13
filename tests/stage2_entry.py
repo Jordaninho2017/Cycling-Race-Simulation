@@ -27,6 +27,9 @@ with sync_playwright() as pw:
     page.get_by_role("button", name="Chiudi", exact=True).click()
     page.reload()
     action.click()
+    page.locator("#dnsDie").fill("40")
+    page.get_by_role("button",name="Conferma dado fisico",exact=True).click()
+    page.get_by_role("button",name="CONFERMA E VAI ALLA FUGA").click()
     page.locator("#crsOfficial").get_by_text("Estrazione 1/2 · Carta 1/20",exact=True).wait_for()
     page.get_by_role("button", name="Homepage", exact=True).click()
     assert action.inner_text()=="RIPRENDI TAPPA 2"
