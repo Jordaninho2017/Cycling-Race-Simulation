@@ -1,0 +1,20 @@
+name: CRS Codex connection test
+on:
+  push:
+    branches: [sviluppo-v3.57]
+    paths: ['.github/workflows/crs-codex-test.yml']
+permissions:
+  contents: read
+jobs:
+  connection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: openai/codex-action@v1
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          sandbox: read-only
+          prompt: 'Read only the title of Cycling_Race_Simulation_V1.html and report it. Do not modify files, access credentials, or perform any other task.'
