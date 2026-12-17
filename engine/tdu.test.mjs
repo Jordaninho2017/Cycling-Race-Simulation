@@ -143,3 +143,13 @@ test('DNS and DNF across two stages preserve historical placings',()=>{
  b.results.length=12;b.sprintHistory.at(-1).rows.length=12;
  assert.deepEqual(run(a).rec.stages.map(s=>s.results.length),[15,13,12]);
 });
+test('Legend 140 bibs keep historical clubs and never create guessed nations or youth',()=>{
+ const riders=Array.from({length:140},(_,i)=>({bib:Math.floor(i/7)*10+i%7+1,name:'Legend '+i,team:'Club Legend '+Math.floor(i/7),country:'Non verificata',firstcycling_id:'legend:'+i,young:false}));
+ const a={id:'tdu-2026',legend:true,riders,results:Object.fromEntries(riders.map(r=>[r.bib,{seconds:200+r.bib}]))};
+ const x=tduTables(a,rules,{mode:'legend',riders});
+ assert.equal(x.originalField,false);
+ assert.equal(x.field[0].team,riders[0].team);
+ assert.ok(x.field.every(r=>!r.young));
+ assert.ok(x.teams.every(t=>t.id.startsWith('Club Legend')));
+ assert.deepEqual(x.nations,[]);
+});

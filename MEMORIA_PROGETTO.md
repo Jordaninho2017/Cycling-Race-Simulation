@@ -24,3 +24,13 @@ Nella versione di prova delle tappe ufficiali un D10 individuale di 1 o 2 in cad
 ## Tappa 3 · 23 gennaio 2026
 
 Il profilo deriva dai dati Matsport campionati ogni 500 metri. Segmenti di simulazione MTN dal km 28 al 32,2 e HIL dal km 114 al 116,4 e dal km 136 al 137,2. Finale FLA con 60% SPR e 40% ACC. Il traguardo assegna 30 punti al primo secondo la scala già verificata nei risultati della gara. Il mazzo 2 fornisce 14 eventi. Il test tests/nairne.py parte da una stagione sintetica dopo Uraidla e verifica il ripristino, i DNS, un DNF e la classifica dopo Nairne.
+
+## V3.58 – LEGEND (ramo di sviluppo, non versione ufficiale)
+
+- V3.57.3, `main`, motore e salvataggi UCI 2026 restano il riferimento. L'edizione Legend è selezionata dalla homepage e usa lo stesso HTML con il parametro `?season=legend`, senza condividere salvataggi, copie protette, preferenze, fotografie o classifiche con la stagione 2026.
+- Il catalogo è un file privato importato una volta (`CRS_Legend_Archivio_V358.json`): il CSV PCM non viene pubblicato nel repository. L'originale e tutti i 14 valori sono conservati. ATT = BA_PCM; le valutazioni a zero e gli omonimi rimangono in archivio ma non sono convocabili.
+- Primo filtro di carriera: corrispondenza nominale univoca con un anno 1960–2026 nei risultati del [Tour de France, LeTourDataSet](https://github.com/thomascamminady/LeTourDataSet/tree/0b183043d4896cc82f6304d9a0c98879773bddbf). Non è un censimento esaustivo: aggiungere evidenze per i non abbinati; non usare l'anno di nascita PCM. L'esclusione precedente di Lance Armstrong è mantenuta in via prudenziale; nessun record è cancellato.
+- Le categorie Legend sono provvisorie: media dei sette migliori corridori ammessi (70% massimo tra caratteristiche di specialità, 30% media STA/RES/REC), prime 18 WorldTour e successive 16 ProTeam, restanti gruppi con almeno sette ammessi Continental; selezioni aggregate e organici incompleti non convocati. La proposta TDU è 20 squadre x 7, modificabile prima della conferma. Non influisce su dadi, regole o valutazioni dei ciclisti.
+- Non attribuire nazioni o maglia giovani da valori PCM non verificati. Le relative classifiche Legend sono sospese.
+- Il calendario attuale è un archivio parziale di 90 eventi; non contiene ancora le classi 1.2/2.2. Solo prologo e tappe 1–3 del TDU sono già configurati per la simulazione ufficiale. Nessuna gara non configurata deve essere dichiarata giocabile.
+- Test: `node --test engine/*.test.mjs`, `node engine/embed.mjs` e `python tests/legend_browser.py` (Playwright Chromium).

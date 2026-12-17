@@ -37,7 +37,7 @@ export function tduTables(a,rules,season={}){
  const rec=road?recoverTanunda(a):null;
  const byBib=new Map(pro.map(r=>[r.bib,r]));
  // Only the 2026 TDU start list uses these bib blocks. Keep contract teams for UCI.
- const originalField=pro.length===140&&pro.every(r=>Number.isInteger(r.bib)&&r.bib>0&&r.bib<=197&&r.bib%10>=1&&r.bib%10<=7)&&byBib.size===140;
+ const originalField=!a?.legend&&pro.length===140&&pro.every(r=>Number.isInteger(r.bib)&&r.bib>0&&r.bib<=197&&r.bib%10>=1&&r.bib%10<=7)&&byBib.size===140;
  if(originalField)for(const r of pro){
   r.club=r.team;
   r.team=rules.teamsByBibBlock[Math.floor(r.bib/10)];
@@ -76,6 +76,7 @@ export function tduTables(a,rules,season={}){
  const active=complete?{id:a.id,editionKey:'tdu',season:2026,entries}:null;
  const asOf=a?.id==='tdu-2026'?(third?'2026-01-23':second?'2026-01-22':road?'2026-01-21':'2026-01-20'):season.rankingDate??'2026-01-01';
  const calendar=uciCalendar(archive,active,[...people.values()],asOf);
+ if(a?.legend||season.mode==='legend'){calendar.provisional.nations=[];calendar.published.nations=[];}
  const tanunda=rules.stages[1];
  const scales=Object.fromEntries(tanunda.events.map(e=>[e.kind,e.points]));
  const events=[];

@@ -1,0 +1,153 @@
+"""Browser regression using synthetic ratings; never touches a user's real save."""
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+header="ID;Nome;Cognome;Squadra;ID_squadra;ID_regione;Data_nascita_PCM;Foto;MTN;MM;HIL;DHI;BA_PCM;TTR;PRL;FLA;COB;SPR;ACC;STA;RES;REC"
+rows=[header]
+evidence=[]
+for team in range(1,38):
+    for j in range(1,9):
+        rid=str(team*100+j)
+        name=f"Nome{team} Corridore{j}"
+        rows.append(";".join([rid,f"Nome{team}",f"Corridore{j}",f"Club {team}",str(team),"201","20020101",f"photo{rid}"]+["75"]*14))
+        evidence.append([rid,name,1970,"Fixture"])
+bundle=dict(schema=1,kind="crs-legend-catalog",csv="\n".join(rows),evidence=evidence)
+if len(sys.argv)>1:
+    bundle=json.loads(Path(sys.argv[1]).read_text())
+with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
+    fixture=Path(tmp)/"catalog.json"
+    fixture.write_text(json.dumps(bundle))
+    exe=os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE")
+    browser=pw.chromium.launch(**({"executable_path":exe} if exe else {}))
+    page=browser.new_page(viewport={"width":1280,"height":800})
+    errors=[];alerts=[]
+    page.on("pageerror",lambda e: errors.append(str(e)))
+    def dialog(d):
+        if d.type=="alert":
+            alerts.append(d.message)
+        d.accept()
+    page.on("dialog",dialog)
+    page.route("https://**/*",lambda r:r.abort())
+    page.route("http://localhost/game*",lambda r:r.fulfill(path=Path("Cycling_Race_Simulation_V1.html"),content_type="text/html"))
+    page.goto("http://localhost/game")
+    prior=page.evaluate("localStorage.getItem('crs-official-2026')")
+    assert prior and page.evaluate("!crsIsLegend&&seasonRead().riders.length>0")
+    page.select_option("#worldSeason","legends")
+    page.wait_for_url("**/game?season=legend")
+    assert page.evaluate("crsIsLegend&&seasonRead().riders.length===0")
+    page.locator("#legendArchiveInput").set_input_files(fixture)
+    page.wait_for_function("seasonRead().riders.length>0")
+    assert page.evaluate("seasonRead().riders.length===legendCatalog(legendGetBundle()).length")
+    assert page.evaluate("localStorage.getItem('crs-official-2026')")==prior
+    assert page.evaluate("crsDbSync().riders.every(r=>r.firstcycling_id.startsWith('legend:'))")
+    assert page.evaluate("(()=>{let r=seasonRead().riders.find(r=>r.eligible);return crsPhotoMatch(r.photoKey+'.png',seasonRead().riders)===r.firstcycling_id})()")
+    page.locator("#worldEnter").click()
+    assert page.locator("#legendDraftCount").inner_text().startswith("140 / 140")
+    # Change one rider, keeping the team quota unchanged.
+    page.evaluate("""()=>{
+      const teams=legendTeams(seasonRead().riders),slot=legendDraft.find(s=>teams.find(t=>t.id===s.teamId).eligible.length>7);
+      const team=teams.find(t=>t.id===slot.teamId);
+      slot.riderIds[0]=team.eligible.find(r=>!slot.riderIds.includes(r.pcmId)).pcmId;
+      legendRosterOpen();
+    }""")
+    page.get_by_role("button",name="Conferma e inizia il prologo").click()
+    assert page.evaluate("seasonRead().active.legend&&seasonRead().active.riders.length===140")
+    page.evaluate("""async()=>{$('tduD1').value='6';$('tduD2').value='7';await crsTduRoll(true);crsTduConfirm()}""")
+    assert page.evaluate("Object.keys(seasonRead().active.results).length===1")
+    assert page.evaluate("(()=>{let r=Object.values(seasonRead().active.results)[0];return r.seconds===330-r.prl-13})()")
+    page.reload()
+    page.evaluate("seasonContinue()")
+    assert page.evaluate("Object.keys(seasonRead().active.results).length===1")
+    # Synthetic continuation of the prologue, using the existing formula.
+    page.evaluate("""()=>{
+      const d=seasonRead(),a=d.active;
+      for(const r of a.riders)if(!a.results[r.bib]){
+       const prl=r.attributes.PRL,total=prl+10;
+       a.results[r.bib]={bib:r.bib,prl,d1:5,d2:5,total,seconds:330-total};
+      }
+      seasonWrite(d);
+    }""")
+    assert page.evaluate("(()=>{let x=crsRankData(seasonRead());return !x.originalField&&x.field.every(r=>r.team===seasonRead().active.riders.find(a=>a.bib===r.bib).team)&&x.nations.length===0})()")
+    page.evaluate("crsRoadStart()")
+    page.evaluate("dnsRoll(1,40);crsRoadStart(true)")
+    page.evaluate("""async()=>{
+      for(let j=0;j<40;j++){
+        const input=$('roadDie');
+        if(input){input.value='6';await crsRoadRoll(true)}
+        crsRoadConfirm();
+      }
+    }""")
+    assert page.evaluate("seasonRead().active.road1.decisions.length===40")
+    page.evaluate("crsRoadEngineOpen();advance()")
+    assert page.evaluate("s.officialRoad&&s.km===10&&seasonRead().active.road1.engine.km===10")
+    with page.expect_download() as save:
+        page.evaluate("worldBackup(true)")
+    backup=save.value.path().read_text()
+    d=json.loads(backup)
+    assert d["mode"]=="legend" and d["legendCatalog"]["kind"]=="crs-legend-catalog"
+    assert "riders" not in d and d["active"]["road1"]["engine"]["km"]==10
+    assert page.evaluate("localStorage.getItem('crs-official-2026')")==prior
+    page.goto("http://localhost/game")
+    assert page.evaluate("localStorage.getItem('crs-official-2026')")==prior
+    page.evaluate("async d=>seasonRestore(new File([d],'legend.json'))",backup)
+    assert any("Backup ufficiale non valido" in a for a in alerts),alerts
+    assert page.evaluate("localStorage.getItem('crs-official-2026')")==prior
+    page.goto("http://localhost/game?season=legend")
+    page.evaluate("async d=>seasonRestore(new File([d],'2026.json'))",prior)
+    assert any("backup LEGEND" in a for a in alerts),alerts
+    page.evaluate("seasonContinue()")
+    assert page.evaluate("s.km===10&&s.officialRoad")
+    # Finish the actual first stage with deterministic test rolls, then verify the
+    # historical club names, points, and the next-stage DNS/fuga handover.
+    for step in range(110):
+        status=page.evaluate("""()=>{
+          if(s.done)return 'done';
+          if(s.sprintReview)crsSprintReviewContinue();
+          else if(s.pendingEvent){
+            setEventRoll(100);
+            const o=s.pendingEvent.official;
+            if(o.need)throw Error('unexpected fixture card');
+            crsOfficialEventApply();
+          }else if(s.pendingGpm){
+            const q=s.pendingGpm;
+            for(const i of s.groups.flat()){
+              q.rolls[i]??=i%10+1;
+              if(q.energy)q.energy[i]??=i%6+1;
+            }
+            advance();
+            let remaining=1200;
+            while(s.pendingGpm?.step!=null&&--remaining)gpmMove(s.pendingGpm.step,1);
+            if(!remaining)throw Error('GPM sequence stalled');
+          }else if(s.pendingGap){
+            let remaining=500;
+            while(s.pendingGap&&--remaining){setGapDie(30);advance();setGapDie(22);advance()}
+            if(!remaining)throw Error('Gap sequence stalled');
+          }else advance();
+          const saved=seasonRead().active.road1.engine;
+          if(saved.km!==s.km||saved.index!==s.index||saved.done!==s.done)throw Error('autosave '+s.km);
+          return s.km;
+        }""")
+        if status=="done": break
+    assert status=="done",status
+    assert page.evaluate("""()=>{
+      const d=seasonRead(),x=crsRankData(d);
+      return x.road&&x.rec.stages.length===2&&x.field.every(r=>r.team===d.active.riders.find(a=>a.bib===r.bib).team)&&x.nations.length===0&&x.points.length>0;
+    }""")
+    page.evaluate("worldRace(false);stageTwoEnter();dnsRoll(2,40);uraidlaStart(true)")
+    page.evaluate("""async()=>{
+      for(let j=0;j<40;j++){
+        const input=$('roadDie');
+        if(input){input.value='6';await crsRoadRoll(true)}
+        crsRoadConfirm();
+      }
+      crsRoadEngineOpen();
+    }""")
+    assert page.evaluate("""()=>s.stage===2&&s.r.every(r=>r.team===seasonRead().active.riders.find(a=>a.bib===r.bib).team)""")
+    assert page.evaluate("localStorage.getItem('crs-official-2026')")==prior
+    assert not errors,errors
+    print("OK Legend import, editable startlist, physical dice, DNS, breakaway, saved race, backup and cross-season isolation")
+    browser.close()

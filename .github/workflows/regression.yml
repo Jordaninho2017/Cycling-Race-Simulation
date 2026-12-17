@@ -15,3 +15,13 @@ jobs:
           node-version: '22'
       - run: node --test engine/*.test.mjs
       - run: node engine/embed.mjs
+  legend-browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright
+      - run: playwright install --with-deps chromium
+      - run: python tests/legend_browser.py
