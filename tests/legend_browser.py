@@ -1,4 +1,5 @@
 """Browser regression using synthetic ratings; never touches a user's real save."""
+import base64
 import json
 import os
 import sys
@@ -45,7 +46,9 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     assert page.evaluate("localStorage.getItem('crs-official-2026')")==prior
     assert page.evaluate("crsDbSync().riders.every(r=>r.firstcycling_id.startsWith('legend:'))")
     assert page.evaluate("(()=>{let r=seasonRead().riders.find(r=>r.eligible);return crsPhotoMatch(r.photoKey+'.png',seasonRead().riders)===r.firstcycling_id})()")
+    assert page.locator('#worldHome').get_by_role('button',name='Carica foto Legend',exact=True).is_visible()
     page.locator("#worldEnter").click()
+    assert page.locator('#card').get_by_role('button',name='Carica foto Legend',exact=True).is_visible()
     assert page.locator("#legendDraftCount").inner_text().startswith("140 / 140")
     assert page.locator('[id^="legendRoles"] tbody tr').count()==140
     assert page.locator('#legendRoles0 tbody tr').count()==7
@@ -72,11 +75,36 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     assert page.evaluate("seasonRead().active.riders.map(r=>r.pcmId).sort()")==chosen
     assert page.evaluate("seasonRead().active.riders.every(r=>r.legendRole&&r.legendRoleKey)")
     assert page.evaluate("seasonRead().active.legend&&seasonRead().active.riders.length===140")
+    # Load a real PNG via the visible button in the prologue, not the database.
+    first=page.evaluate("seasonRead().active.riders[0]")
+    second=page.evaluate("seasonRead().active.riders[1]")
+    png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf5sAAAAASUVORK5CYII=')
+    folder=Path(tmp)/'ProCyclistPhoto'
+    folder.mkdir()
+    (folder/(first['photoKey']+'.png')).write_bytes(png)
+    page.locator('#tduD1').fill('6')
+    page.locator('#tduD2').fill('7')
+    with page.expect_file_chooser() as picker:
+        page.locator('#crsOfficial').get_by_role('button',name='Carica foto Legend',exact=True).click()
+    picker.value.set_files(str(folder))
+    page.wait_for_function('id=>privatePhotos.has(id)',arg=first['firstcycling_id'])
+    page.wait_for_function("document.querySelector('.tduRider img').naturalWidth>0")
+    assert page.locator('#tduD1').input_value()=='6' and page.locator('#tduD2').input_value()=='7'
+    assert page.locator('#crsOfficial .legendPhotoStatus').inner_text().endswith('1 / 140 partenti con foto')
+    assert page.evaluate("Object.keys(seasonRead().active.results).length===0")
     page.evaluate("""async()=>{$('tduD1').value='6';$('tduD2').value='7';await crsTduRoll(true);crsTduConfirm()}""")
     assert page.evaluate("Object.keys(seasonRead().active.results).length===1")
     assert page.evaluate("(()=>{let r=Object.values(seasonRead().active.results)[0];return r.seconds===330-r.prl-13})()")
     page.reload()
     page.evaluate("seasonContinue()")
+    assert page.evaluate("Object.keys(seasonRead().active.results).length===1")
+    page.wait_for_function('id=>privatePhotos.has(id)',arg=first['firstcycling_id'])
+    single=Path(tmp)/'single.png';single.write_bytes(png)
+    with page.expect_file_chooser() as picker:
+        page.get_by_role('button',name='Foto del ciclista',exact=True).click()
+    picker.value.set_files(str(single))
+    page.wait_for_function('id=>privatePhotos.has(id)',arg=second['firstcycling_id'])
+    page.wait_for_function("document.querySelector('.tduRider img').naturalWidth>0")
     assert page.evaluate("Object.keys(seasonRead().active.results).length===1")
     # Synthetic continuation of the prologue, using the existing formula.
     page.evaluate("""()=>{
