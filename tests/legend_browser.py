@@ -47,6 +47,9 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     assert page.evaluate("(()=>{let r=seasonRead().riders.find(r=>r.eligible);return crsPhotoMatch(r.photoKey+'.png',seasonRead().riders)===r.firstcycling_id})()")
     page.locator("#worldEnter").click()
     assert page.locator("#legendDraftCount").inner_text().startswith("140 / 140")
+    assert page.locator('[id^="legendRoles"] tbody tr').count()==140
+    assert page.locator('#legendRoles0 tbody tr').count()==7
+    assert page.evaluate("legendDraft.every(slot=>new Set(slot.riderIds).size===7&&slot.roles.length===7)")
     # Change one rider, keeping the team quota unchanged.
     page.evaluate("""()=>{
       const teams=legendTeams(seasonRead().riders),slot=legendDraft.find(s=>teams.find(t=>t.id===s.teamId).eligible.length>7);
@@ -54,7 +57,10 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
       slot.riderIds[0]=team.eligible.find(r=>!slot.riderIds.includes(r.pcmId)).pcmId;
       legendRosterOpen();
     }""")
+    chosen=page.evaluate("legendDraft.flatMap(x=>x.riderIds).sort()")
     page.get_by_role("button",name="Conferma e inizia il prologo").click()
+    assert page.evaluate("seasonRead().active.riders.map(r=>r.pcmId).sort()")==chosen
+    assert page.evaluate("seasonRead().active.riders.every(r=>r.legendRole&&r.legendRoleKey)")
     assert page.evaluate("seasonRead().active.legend&&seasonRead().active.riders.length===140")
     page.evaluate("""async()=>{$('tduD1').value='6';$('tduD2').value='7';await crsTduRoll(true);crsTduConfirm()}""")
     assert page.evaluate("Object.keys(seasonRead().active.results).length===1")

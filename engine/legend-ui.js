@@ -73,48 +73,64 @@ function legendTeamsOpen(){
  p.innerHTML='<h2>Squadre Legend · categorie provvisorie</h2><p>18 WorldTour e 16 ProTeam in base alla forza dei migliori sette ammessi. Le selezioni aggregate e i gruppi con meno di sette ammessi restano nell’archivio.</p><div style="max-height:58vh;overflow:auto"><table><tr><th>Squadra</th><th>Categoria</th><th>Ammessi / totale</th></tr>'+teams.map(t=>'<tr><td>'+esc(t.name)+'</td><td>'+esc(t.category)+'</td><td>'+t.eligible.length+' / '+t.total+'</td></tr>').join('')+'</table></div><button onclick="document.getElementById(&quot;card&quot;).close()">Chiudi</button>';
  if(!p.open)p.showModal();
 }
+function legendRoleTable(slot,t){
+ const selected=slot.riderIds.map(id=>t.eligible.find(r=>r.pcmId===id)).filter(Boolean);
+ if(selected.length!==7)return '<p class="muted">Completa i sette convocati per vedere l’assegnazione dei ruoli.</p><ul>'+selected.map(r=>'<li>'+esc(r.name)+'</li>').join('')+'</ul>';
+ const roles=legendAssignRoles(selected,'tdu');
+ return '<table style="font-size:13px;width:100%;margin:12px 0"><thead><tr><th>Ruolo nella gara</th><th>Ciclista</th><th>Valori decisivi</th><th>Idoneità</th></tr></thead><tbody>'+roles.map(r=>{
+  const rider=selected.find(x=>x.pcmId===r.riderId);
+  return '<tr data-role="'+esc(r.role)+'"><td>'+esc(r.label)+'</td><td><strong>'+esc(rider.name)+'</strong></td><td>'+r.keyStats.map(([k,v])=>esc(k)+' '+v).join(' · ')+'</td><td>'+r.score.toFixed(1).replace('.',',')+'</td></tr>';
+ }).join('')+'</tbody></table>';
+}
 function legendRosterOpen(){
  if(!crsIsLegend)return;
  try{
   const d=seasonRead();if(d.active)return seasonContinue();
   if(!d.riders.length){$('legendArchiveInput').click();return}
   const teams=legendTeams(d.riders);
-  legendDraft??=legendPropose(teams);
+  legendDraft??=legendPropose(teams,'tdu');
   const groups=teams.filter(t=>['WorldTour','ProTeam'].includes(t.category));
   const p=$('card');
-  p.innerHTML='<h2>Tour Down Under · Startlist LEGEND</h2><p>20 squadre × 7 corridori, come la configurazione ufficiale già giocabile. La proposta automatica è modificabile prima della conferma. Solo i corridori con evidenza dal 1960 e dati completi sono convocabili.</p><div style="max-height:55vh;overflow:auto">'+legendDraft.map((slot,j)=>{
+  p.innerHTML='<h2>Tour Down Under · Startlist LEGEND</h2><p><strong>Selezione per percorso:</strong> '+esc(LEGEND_RACE_PROFILES.tdu.label)+'. Ogni squadra schiera un capitano, un puncheur, uno scalatore, un velocista, un ultimo uomo, un cronoman/passista e un gregario di fondo.</p><p class="muted">20 squadre × 7. Le due ProTeam automatiche sono scelte per idoneità al percorso. Prima vengono scelti il capitano, il velocista e lo scalatore; poi si cerca la migliore combinazione per gli altri ruoli, senza doppioni. L’indice di idoneità riguarda la convocazione e non modifica i valori delle schede né i dadi. Apri una squadra per vedere o modificare la formazione.</p><div style="max-height:53vh;overflow:auto">'+legendDraft.map((slot,j)=>{
    const t=groups.find(t=>t.id===slot.teamId);
-   return '<details class="panel"><summary id="legendSlot'+j+'">'+String(j+1).padStart(2,'0')+' · '+esc(t.name)+' · '+esc(t.category)+' · '+slot.riderIds.length+'/7</summary><label>Squadra <select style="max-width:100%" onchange="legendSwapTeam('+j+',this.value)">'+groups.filter(g=>g.id===t.id||!legendDraft.some(x=>x.teamId===g.id)).map(g=>'<option value="'+esc(g.id)+'" '+(g.id===t.id?'selected':'')+'>'+esc(g.name)+' · '+esc(g.category)+'</option>').join('')+'</select></label><div style="margin-top:8px">'+t.eligible.map(r=>'<label style="display:block"><input type="checkbox" '+(slot.riderIds.includes(r.pcmId)?'checked':'')+' onchange="legendToggleRider('+j+',this.value,this.checked,this)" value="'+esc(r.pcmId)+'"> '+esc(r.name)+' · '+r.careerYear+'</label>').join('')+'</div></details>';
+   return '<details class="panel"><summary id="legendSlot'+j+'">'+String(j+1).padStart(2,'0')+' · '+esc(t.name)+' · '+esc(t.category)+' · '+slot.riderIds.length+'/7</summary><label>Squadra <select style="max-width:100%" onchange="legendSwapTeam('+j+',this.value)">'+groups.filter(g=>g.id===t.id||!legendDraft.some(x=>x.teamId===g.id)).map(g=>'<option value="'+esc(g.id)+'" '+(g.id===t.id?'selected':'')+'>'+esc(g.name)+' · '+esc(g.category)+'</option>').join('')+'</select></label><div id="legendRoles'+j+'" style="overflow:auto">'+legendRoleTable(slot,t)+'</div><details><summary>Modifica i convocati</summary><div style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px">'+t.eligible.map(r=>'<label style="display:block"><input type="checkbox" '+(slot.riderIds.includes(r.pcmId)?'checked':'')+' onchange="legendToggleRider('+j+',this.value,this.checked,this)" value="'+esc(r.pcmId)+'"> '+esc(r.name)+' · '+r.careerYear+'</label>').join('')+'</div></details></details>';
   }).join('')+'</div><p id="legendDraftCount"></p><div class="toolbar"><button onclick="legendConfirmStart()">Conferma e inizia il prologo</button><button onclick="legendDraft=null;legendRosterOpen()">Rigenera proposta</button><button class="secondary" onclick="document.getElementById(&quot;card&quot;).close()">Chiudi</button></div>';
   if(!p.open)p.showModal();legendDraftStatus();
  }catch(e){alert(e.message)}
 }
-function legendDraftStatus(){if($('legendDraftCount'))$('legendDraftCount').textContent=legendDraft.reduce((n,x)=>n+x.riderIds.length,0)+' / 140 corridori selezionati';for(const [i,x] of legendDraft.entries()){const e=$('legendSlot'+i);if(e)e.textContent=e.textContent.replace(/\d+\/7$/,x.riderIds.length+'/7')}}
+function legendDraftStatus(changed=null){
+ if($('legendDraftCount'))$('legendDraftCount').textContent=legendDraft.reduce((n,x)=>n+x.riderIds.length,0)+' / 140 corridori selezionati';
+ for(const [i,x] of legendDraft.entries()){const e=$('legendSlot'+i);if(e)e.textContent=e.textContent.replace(/\d+\/7$/,x.riderIds.length+'/7')}
+ if(changed!==null){
+  const t=legendTeams(seasonRead().riders).find(t=>t.id===legendDraft[changed].teamId),target=$('legendRoles'+changed);
+  if(t&&target)target.innerHTML=legendRoleTable(legendDraft[changed],t);
+ }
+}
 function legendSwapTeam(j,id){
  const teams=legendTeams(seasonRead().riders),t=teams.find(t=>t.id===id);
  if(!t||!['WorldTour','ProTeam'].includes(t.category)||legendDraft.some((x,i)=>i!==j&&x.teamId===id))return;
- legendDraft[j]={teamId:id,riderIds:t.eligible.slice(0,7).map(r=>r.pcmId)};legendRosterOpen();
+ legendDraft[j]=legendPlanTeam(t,'tdu');legendRosterOpen();
 }
 function legendToggleRider(j,id,checked,input){
  const slot=legendDraft[j];
  if(checked){if(slot.riderIds.length>=7){input.checked=false;alert('Prima deseleziona un corridore');return}if(!slot.riderIds.includes(id))slot.riderIds.push(id)}
  else slot.riderIds=slot.riderIds.filter(x=>x!==id);
- legendDraftStatus();
+ legendDraftStatus(j);
 }
 function legendConfirmStart(){
  try{
   const d=seasonRead();if(d.active)throw Error('Una gara è già in corso');
   const field=legendField(legendTeams(d.riders),legendDraft);
   if(!confirm('Confermare la startlist Legend di 140 ciclisti? Inizia il prologo con le regole originali.'))return;
-  d.active={id:'tdu-2026',legend:true,name:'Tour Down Under · Legend',schema:1,stage:0,riders:field,results:{},history:[]};
+  d.active={id:'tdu-2026',legend:true,name:'Tour Down Under · Legend',schema:1,stage:0,riders:field,selectionProfile:'tdu',results:{},history:[]};
   seasonWrite(d);legendDraft=null;$('card').close();crsTduOpen()
  }catch(e){alert(e.message)}
 }
 function legendHomeInit(){
  if(!crsIsLegend)return;
- document.title='Cycling World V3.58 · LEGEND';
+ document.title='Cycling World V3.58.1 · LEGEND';
  $('card').style.width='min(750px, 90vw)';
- $('worldHome').querySelector('.panel h2').textContent='STAGIONE LEGEND · V3.58 (sviluppo)';
+ $('worldHome').querySelector('.panel h2').textContent='STAGIONE LEGEND · V3.58.1 (sviluppo)';
  $('worldHome').querySelector('.worldHero p').textContent='LEGEND · 1960–2026';
  const panel=$('worldHome').querySelector('.panel');
  panel.insertAdjacentHTML('beforeend','<div class="toolbar"><button id="legendImportButton" onclick="document.getElementById(&quot;legendArchiveInput&quot;).click()">Importa archivio Legend</button><button onclick="legendTeamsOpen()">Squadre e categorie</button><input id="legendArchiveInput" type="file" accept=".json,application/json" hidden onchange="legendImport(this.files[0])"></div><p id="legendOverview" class="muted"></p><p class="muted">Calendario 2026 parziale: prologo e tappe 1–3 del Tour Down Under configurati. Nazioni ed età reali da verificare.</p>');

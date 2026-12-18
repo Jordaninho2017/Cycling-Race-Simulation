@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {legendCatalog,legendTeams,legendPropose,legendField,LEGEND_HEADER} from './legend.mjs';
+import {legendCatalog,legendTeams,legendPropose,legendField,legendAssignRoles,legendPlanTeam,legendRoleScore,LEGEND_RACE_PROFILES,LEGEND_HEADER} from './legend.mjs';
 function bundle(){
  const rows=[],evidence=[];
  for(let t=1;t<=37;t++)for(let j=1;j<=8;j++){
@@ -36,4 +36,48 @@ test('18 WorldTour, 16 ProTeam, editable 20x7 startlist without duplicates',()=>
  assert.equal(new Set(f.map(r=>r.bib)).size,140);
  assert.equal(f[0].officialId,f[0].firstcycling_id);assert.equal(f[0].young,false);
  draft[0].riderIds[1]=draft[0].riderIds[0];assert.throws(()=>legendField(t,draft),/duplicato/);
+});
+
+function specialist(id,ratings={}){
+ return {pcmId:String(id),eligible:true,attributes:{...Object.fromEntries(['MTN','MM','HIL','DHI','ATT','TTR','PRL','FLA','COB','SPR','ACC','STA','RES','REC'].map(k=>[k,65])),...ratings}};
+}
+test('route-specific leader, specialist coverage, and distinct riders',()=>{
+ const roster=[
+  specialist(1,{HIL:90,MM:90,MTN:82,PRL:82,STA:80,RES:80,REC:80}),
+  specialist(2,{MTN:99,MM:90,HIL:75}),
+  specialist(3,{SPR:94,ACC:94,FLA:83}),
+  specialist(4,{FLA:93,ACC:81,SPR:80}),
+  specialist(5,{PRL:96,TTR:96,FLA:85}),
+  specialist(6,{HIL:87,ACC:90,ATT:89}),
+  specialist(7,{FLA:83,STA:92,RES:90,REC:86}),
+  specialist(8,{COB:99,FLA:80,RES:70}),
+  specialist(9,{COB:98,FLA:81,RES:69}),
+  specialist(10,{COB:97,FLA:82,RES:68}),
+  specialist(11,{COB:96,FLA:83,RES:67}),
+ ];
+ const plan=legendPlanTeam({id:'x',eligible:roster});
+ assert.equal(plan.roles.length,7);
+ assert.deepEqual(plan.roles.map(x=>x.role),LEGEND_RACE_PROFILES.tdu.roles);
+ assert.equal(new Set(plan.riderIds).size,7);
+ assert.equal(plan.roles[0].riderId,'1');
+ assert.equal(plan.roles[2].riderId,'2');
+ assert.equal(plan.roles[3].riderId,'3');
+ assert.equal(plan.roles[5].riderId,'5');
+ const pave=legendPlanTeam({id:'x',eligible:roster},'cobbles');
+ assert.ok(pave.riderIds.filter(id=>['8','9','10','11'].includes(id)).length>=3);
+ assert.notDeepEqual(pave.riderIds,plan.riderIds);
+ assert.deepEqual(legendPlanTeam({id:'x',eligible:roster.slice().reverse()}),plan);
+ const available=legendAssignRoles(roster,'tdu',{unavailableIds:['1','2']});
+ assert.ok(available.every(x=>!['1','2'].includes(x.riderId)));
+ assert.throws(()=>legendAssignRoles(roster.slice(0,6)),/sette/);
+ const manuallyChosen=roster.slice(4);
+ assert.deepEqual(legendAssignRoles(manuallyChosen).map(x=>x.riderId).sort(),manuallyChosen.map(x=>x.pcmId).sort());
+});
+test('rotation parameter can avoid overusing a tied captain without altering scores',()=>{
+ const roster=Array.from({length:8},(_,i)=>specialist(i+1));
+ assert.equal(legendAssignRoles(roster)[0].riderId,'1');
+ const rotated=legendAssignRoles(roster,'tdu',{starts:{1:20}});
+ assert.equal(rotated[0].riderId,'2');
+ assert.ok(rotated.every(x=>x.score===65));
+ assert.equal(legendRoleScore(roster[0],'gcShort'),65);
 });

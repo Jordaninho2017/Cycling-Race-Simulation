@@ -34,3 +34,9 @@ Il profilo deriva dai dati Matsport campionati ogni 500 metri. Segmenti di simul
 - Non attribuire nazioni o maglia giovani da valori PCM non verificati. Le relative classifiche Legend sono sospese.
 - Il calendario attuale è un archivio parziale di 90 eventi; non contiene ancora le classi 1.2/2.2. Solo prologo e tappe 1–3 del TDU sono già configurati per la simulazione ufficiale. Nessuna gara non configurata deve essere dichiarata giocabile.
 - Test: `node --test engine/*.test.mjs`, `node engine/embed.mjs` e `python tests/legend_browser.py` (Playwright Chromium).
+
+### V3.58.1 – Convocazioni per il percorso (test Legend)
+- Le categorie e il numero di squadre sono invariati; la lista di convocazione non coincide più con i sette migliori per forza generale.
+- TDU: sette ruoli distinti, con priorità a capitano, velocista e scalatore; i quattro ruoli restanti sono assegnati ottimizzando le caratteristiche pertinenti. Ogni peso è esplicito nel motore; indici provvisori per la scelta, non nuove caratteristiche di gara.
+- Le due ProTeam vengono proposte per idoneità al percorso. L'utente può sostituire squadre e/o corridori prima della conferma; i corridori scelti a mano non vengono sostituiti dall'assegnazione dei ruoli.
+- Profili predisposti per grandi giri, collina, pavé e pianura. Il motore dispone di parametri per disponibilità e numero di partenze, non ancora collegati a un calendario multicorsa completo. Nessuna modifica alle gare già attive.
