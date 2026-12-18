@@ -92,7 +92,12 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     assert page.locator('#tduD1').input_value()=='6' and page.locator('#tduD2').input_value()=='7'
     assert page.locator('#crsOfficial .legendPhotoStatus').inner_text().endswith('1 / 140 partenti con foto')
     assert page.evaluate("Object.keys(seasonRead().active.results).length===0")
-    page.evaluate("""async()=>{$('tduD1').value='6';$('tduD2').value='7';await crsTduRoll(true);crsTduConfirm()}""")
+    assert page.evaluate("legendPrologueCalculation({prl:79,d1:1,d2:5,total:85,seconds:245})")==['PRL 79 + 1 + 5 = 85','330 − 85 = 245 s','Tempo: 4 min 05 s']
+    page.evaluate("""async()=>{$('tduD1').value='6';$('tduD2').value='7';await crsTduRoll(true)}""")
+    steps=page.evaluate("legendPrologueCalculation(seasonRead().active.pendingPrologue)")
+    assert all(x in page.locator('.tduTime').inner_text() for x in steps)
+    page.get_by_role('button',name='CONFERMA ARRIVO E SALVA').click()
+    assert all(x in page.locator('.tduLast').inner_text() for x in steps[:2])
     assert page.evaluate("Object.keys(seasonRead().active.results).length===1")
     assert page.evaluate("(()=>{let r=Object.values(seasonRead().active.results)[0];return r.seconds===330-r.prl-13})()")
     page.reload()

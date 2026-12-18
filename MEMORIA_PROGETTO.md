@@ -49,3 +49,6 @@ Il profilo deriva dai dati Matsport campionati ogni 500 metri. Segmenti di simul
 ### V3.58.3 – Foto accessibili direttamente dal gioco Legend
 - Pulsante Carica foto Legend in homepage, startlist, prologo, DNS e fuga iniziale. Seleziona la cartella PCM originale. Il prologo offre anche Foto del ciclista, per assegnare un singolo file anche se il nome non corrisponde. Contatore archivio e partenti, aggiornato dopo importazione.
 - Gli archivi fotografici sono separati per stagione; le foto di Legend All Time V002 non sono automaticamente migrate. La copia privata mantiene lo stesso database IndexedDB di V3.58.2. L'aggiornamento della foto nel prologo non ricarica la schermata né cambia i dadi fisici o risultati.
+
+### V3.58.4 – Calcolo del prologo leggibile (Legend)
+- Nel lancio e nella conferma: somma PRL + D10 + D10, sottrazione 330 − totale = secondi, tempo in minuti e secondi. Anche l'ultimo arrivato mostra il passaggio intermedio. Formula, salvataggi e risultati invariati. La presentazione 2026 resta quella precedente.

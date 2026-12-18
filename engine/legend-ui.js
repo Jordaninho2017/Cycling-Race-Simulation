@@ -83,6 +83,11 @@ function legendRoleTable(slot,t){
  }).join('')+'</tbody></table>';
 }
 // Direct photo access for Legend; existing isolated storage and importer are reused.
+function legendPrologueCalculation(v){
+ return ['PRL '+v.prl+' + '+v.d1+' + '+v.d2+' = '+v.total,
+  '330 − '+v.total+' = '+v.seconds+' s',
+  'Tempo: '+Math.floor(v.seconds/60)+' min '+String(v.seconds%60).padStart(2,'0')+' s'];
+}
 function legendPhotoStatusText(){
  const d=seasonRead(),ids=new Set(d.riders.map(r=>String(r.firstcycling_id)));
  const count=[...privatePhotos.keys()].filter(k=>ids.has(k)).length;
@@ -204,9 +209,9 @@ function legendConfirmStart(){
 }
 function legendHomeInit(){
  if(!crsIsLegend)return;
- document.title='Cycling World V3.58.3 · LEGEND';
+ document.title='Cycling World V3.58.4 · LEGEND';
  $('card').style.width='min(750px, 90vw)';
- $('worldHome').querySelector('.panel h2').textContent='STAGIONE LEGEND · V3.58.3 (sviluppo)';
+ $('worldHome').querySelector('.panel h2').textContent='STAGIONE LEGEND · V3.58.4 (sviluppo)';
  $('worldHome').querySelector('.worldHero p').textContent='LEGEND · 1960–2026';
  const panel=$('worldHome').querySelector('.panel');
  panel.insertAdjacentHTML('beforeend','<div class="toolbar"><button id="legendImportButton" onclick="document.getElementById(&quot;legendArchiveInput&quot;).click()">Importa archivio Legend</button><button onclick="legendTeamsOpen()">Squadre e categorie</button>'+legendPhotoButton()+'<input id="legendArchiveInput" type="file" accept=".json,application/json" hidden onchange="legendImport(this.files[0])"></div><p id="legendOverview" class="muted"></p><p class="muted">Calendario 2026 parziale: prologo e tappe 1–3 del Tour Down Under configurati. Nazioni ed età reali da verificare.</p>');
