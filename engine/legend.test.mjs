@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {legendCatalog,legendTeams,legendPropose,legendField,legendAssignRoles,legendPlanTeam,legendRoleScore,LEGEND_RACE_PROFILES,LEGEND_HEADER} from './legend.mjs';
+import {legendCatalog,legendTeams,legendPropose,legendField,legendAssignRoles,legendPlanTeam,legendRoleScore,LEGEND_RACE_PROFILES,LEGEND_HEADER,legendCalendarRaces,legendSeasonObjectives,legendPrestigePlan,legendPrestigePropose,legendDraftValid} from './legend.mjs';
 function bundle(){
  const rows=[],evidence=[];
  for(let t=1;t<=37;t++)for(let j=1;j<=8;j++){
@@ -80,4 +80,61 @@ test('rotation parameter can avoid overusing a tied captain without altering sco
  assert.equal(rotated[0].riderId,'2');
  assert.ok(rotated.every(x=>x.score===65));
  assert.equal(legendRoleScore(roster[0],'gcShort'),65);
+});
+
+const testRaces=legendCalendarRaces([
+ ['01-20','01-25','Santos Tour Down Under','AUS','2.UWT'],
+ ['03-08','03-15','Paris-Nice','FRA','2.UWT'],
+ ['03-09','03-15','Tirreno-Adriatico','ITA','2.UWT'],
+ ['04-05','','Ronde van Vlaanderen','BEL','1.UWT'],
+ ['04-12','','Paris-Roubaix','FRA','1.UWT'],
+ ['04-26','','Liège-Bastogne-Liège','BEL','1.UWT'],
+ ['05-08','05-31',"Giro d'Italia",'ITA','2.UWT'],
+ ['07-04','07-26','Tour de France','FRA','2.UWT'],
+ ['08-22','09-13','Vuelta a España','ESP','2.UWT'],
+ ['10-10','','Il Lombardia','ITA','1.UWT'],
+ ['02-07','02-11','Tour of Oman','OMA','2.Pro'],
+ ['02-04','02-08','Étoile de Bessèges','FRA','2.1'],
+ ['09-20','09-27','Campionati mondiali su strada','CAN','CM'],
+]);
+test('prestige is separate from UCI category; objective days and overlaps are bounded',()=>{
+ assert.equal(testRaces.length,12);assert.equal(testRaces[0].priority,'B');
+ assert.equal(testRaces[0].category,'2.UWT');assert.equal(testRaces[0].days,6);
+ assert.equal(testRaces.find(r=>r.name==='Tour de France').priority,'A+');
+ assert.equal(testRaces.find(r=>r.name==='Paris-Nice').priority,'A');
+ assert.equal(testRaces.at(-2).priority,'C');assert.equal(testRaces.at(-1).priority,'D');
+ const riders=Array.from({length:12},(_,i)=>specialist(i+1,i<3?Object.fromEntries(['MTN','MM','HIL','TTR','PRL','STA','RES','REC'].map(k=>[k,90-i])):{}));
+ const team={id:'a',category:'WorldTour',eligible:riders};
+ const ls=legendSeasonObjectives(team,testRaces);
+ assert.equal(ls[0].objectives.some(r=>r.name==='Tour de France'),true);
+ for(const l of ls){
+  assert.ok(l.days<=50);assert.ok(l.objectives.filter(r=>r.grandTour).length<=2);
+  assert.ok(l.objectives.every((r,i)=>!i||r.start>l.objectives[i-1].end));
+ }
+ const plan=legendPrestigePlan(team,testRaces[0],testRaces);
+ assert.deepEqual(plan.restIds,['1','2']);
+ assert.ok(!plan.riderIds.includes('1')&&!plan.riderIds.includes('2'));
+ const major=legendPrestigePlan(team,testRaces.find(r=>r.name==='Tour de France'),testRaces);
+ assert.ok(major.riderIds.includes('1'));
+ const short=legendPrestigePlan({...team,eligible:riders.slice(0,7)},testRaces[0],testRaces);
+ assert.deepEqual(short.restIds,[]);assert.equal(short.riderIds.length,7);
+});
+test('manual draft can invite a Continental and recall a protected champion, but not duplicate riders or teams',()=>{
+ const t=legendTeams(legendCatalog(bundle()));
+ const proposal=legendPrestigePropose(t,testRaces[0],testRaces);
+ const continental=t.find(x=>x.category==='Continental');
+ const manual=legendPrestigePlan(continental,testRaces[0],testRaces);
+ assert.ok(manual.restIds.length);
+ manual.riderIds[0]=manual.restIds[0];
+ proposal[0]=manual;
+ assert.equal(legendDraftValid(t,proposal),true);
+ assert.equal(legendField(t,proposal).length,140);
+ assert.ok(legendField(t,proposal).some(r=>r.pcmId===manual.restIds[0]));
+ const incomplete=structuredClone(proposal);incomplete[0].riderIds.pop();
+ assert.equal(legendDraftValid(t,incomplete),true);
+ assert.throws(()=>legendField(t,incomplete),/organico/);
+ const dup=structuredClone(proposal);dup[0].riderIds[1]=dup[0].riderIds[0];
+ assert.equal(legendDraftValid(t,dup),false);
+ const dupTeam=structuredClone(proposal);dupTeam[1]=dupTeam[0];
+ assert.equal(legendDraftValid(t,dupTeam),false);
 });

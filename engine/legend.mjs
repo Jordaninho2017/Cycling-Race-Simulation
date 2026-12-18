@@ -164,7 +164,7 @@ export function legendField(teams,draft,profileKey='tdu'){
  const teamIds=new Set(),riderIds=new Set();
  return draft.flatMap(({teamId,riderIds:ids},j)=>{
   const t=teams.find(t=>t.id===teamId);
-  if(!t||!['WorldTour','ProTeam'].includes(t.category)||teamIds.has(teamId)||!Array.isArray(ids)||ids.length!==7)throw Error('Squadra o organico non valido');
+  if(!legendClubEligible(t)||teamIds.has(teamId)||!Array.isArray(ids)||ids.length!==7)throw Error('Squadra o organico non valido');
   teamIds.add(teamId);
   const chosen=ids.map(id=>{
    const r=t.eligible.find(r=>r.pcmId===id);
@@ -175,6 +175,86 @@ export function legendField(teams,draft,profileKey='tdu'){
   return roles.map((slot,i)=>{
    const r=chosen.find(r=>r.pcmId===slot.riderId);
    return {...r,bib:j*10+i+1,officialId:r.firstcycling_id,young:false,legendRole:slot.label,legendRoleKey:slot.role};
+  });
+ });
+}
+
+// Prestige is a sporting-planning setting, NOT a change to the UCI category or points.
+export function legendCalendarRaces(rows){
+ const majors=/^(Giro d'Italia|Tour de France|Vuelta a España|Milano-Sanremo|Ronde van Vlaanderen|Paris-Roubaix|Liège-Bastogne-Liège|Il Lombardia)$/;
+ const important=/^(Paris-Nice|Tirreno-Adriatico|Volta a Catalunya|Itzulia Basque Country|Tour de Romandie|Tour Auvergne Rhône-Alpes|Tour de Suisse|Strade Bianche|Amstel Gold Race|Flèche Wallonne|Omloop Nieuwsblad|E3 Saxo Classic|In Flanders Fields|Dwars door Vlaanderen|Clásica San Sebastián|GP Québec|GP Montréal)$/;
+ return rows.filter(r=>/^[12]\./.test(r[4])).map(([from,to,name,country,category])=>{
+  const start='2026-'+from,end='2026-'+(to||from);
+  const grandTour=/^(Giro d'Italia|Tour de France|Vuelta a España)$/.test(name);
+  const profile=grandTour?'grandTour':/Ronde van Vlaanderen|Paris-Roubaix|Omloop|E3 Saxo|In Flanders|Dwars door|Strade Bianche|Renewi|Kuurne|Samyn/.test(name)?'cobbles':
+   /Milano-Sanremo|Copenhagen Sprint|Tour of Bruges|Hamburg|Münsterland|Palma|Almería/i.test(name)?'flat':category.startsWith('2.')?'tdu':'hilly';
+  const priority=majors.test(name)?'A+':important.test(name)?'A':category.endsWith('.UWT')?'B':category.endsWith('.Pro')?'C':'D';
+  return {id:name,name,start,end,country,category,priority,profile,grandTour,days:Math.round((Date.parse(end)-Date.parse(start))/86400000)+1};
+ });
+}
+export function legendClubEligible(team){return !!team&&['WorldTour','ProTeam','Continental'].includes(team.category)&&team.eligible.length>=7}
+export function legendSeasonObjectives(team,races){
+ // Plan major objectives first for every rider who is a protected team leader.
+ // The rest of the race program remains a flexible proposal, not a finished calendar.
+ const leaders=team.eligible.slice().sort((a,b)=>legendStrength(b)-legendStrength(a)||Number(a.pcmId)-Number(b.pcmId)).slice(0,3);
+ const grandCandidates=leaders.filter(r=>r.attributes.MTN>=75&&legendRoleScore(r,'gcMountain')>=Math.max(...['gcHilly','gcCobble','gcSprint'].map(k=>legendRoleScore(r,k)))-3).sort((a,b)=>legendRoleScore(b,'gcMountain')-legendRoleScore(a,'gcMountain')||Number(a.pcmId)-Number(b.pcmId));
+ const gtNames=['Tour de France',"Giro d'Italia",'Vuelta a España'];
+ return leaders.map(rider=>{
+  const keyFor=p=>LEGEND_RACE_PROFILES[p].roles[0];
+  const major=races.filter(r=>r.priority==='A+'||r.priority==='A').map(r=>{
+   const fit=legendRoleScore(rider,keyFor(r.profile));
+   return {...r,fit};
+  }).sort((a,b)=>(b.fit+(b.priority==='A+'?5:0))-(a.fit+(a.priority==='A+'?5:0))||a.start.localeCompare(b.start)||a.name.localeCompare(b.name));
+  const objectives=[];let days=0,grand=0;
+  const gcRank=grandCandidates.indexOf(rider),primary=major.find(x=>x.name===gtNames[gcRank]);
+  // Split primary GC goals across the team; only the strongest all-round
+  // GC leader can target two grand tours, never all three.
+  const gtLimit=gcRank<0?0:gcRank===0&&rider.attributes.MTN>=79&&rider.attributes.TTR>=75?2:1;
+  for(const race of primary?[primary,...major.filter(x=>x!==primary)]:major){
+   if(objectives.length===5||days+race.days>50||race.grandTour&&grand>=gtLimit)continue;
+   if(objectives.some(x=>{
+    const gap=x.grandTour||race.grandTour?5:1;
+    return Date.parse(race.start)<=Date.parse(x.end)+gap*86400000&&Date.parse(x.start)<=Date.parse(race.end)+gap*86400000;
+   }))continue;
+   objectives.push(race);days+=race.days;if(race.grandTour)grand++;
+  }
+  return {riderId:rider.pcmId,name:rider.name,objectives:objectives.sort((a,b)=>a.start.localeCompare(b.start)),days};
+ });
+}
+export function legendPrestigePlan(team,race,races,context={}){
+ const protectedLeaders=legendSeasonObjectives(team,races);
+ const unavailable=new Set(context.unavailableIds||[]);
+ const available=team.eligible.filter(r=>!unavailable.has(r.pcmId));
+ if(available.length<7)throw Error('Squadra senza sette corridori disponibili');
+ // For B races protect the two strongest leaders; C/D protect all three.
+ // Allow only as many restrictions as roster depth permits, and leave the third
+ // leader available for a B race. Manual selection bypasses policy, never identity.
+ const protection=race.priority==='B'?2:['C','D'].includes(race.priority)?3:0;
+ const rest=protectedLeaders.slice(0,protection).filter(l=>l.objectives.length&&!unavailable.has(l.riderId)).slice(0,available.length-7);
+ const restIds=rest.map(l=>l.riderId);
+ const plan=legendPlanTeam(team,race.profile,{...context,unavailableIds:[...unavailable,...restIds]});
+ return {...plan,restIds,protectedLeaders};
+}
+export function legendPrestigePropose(teams,race,races,context={}){
+ const available=new Set(context.unavailableIds||[]);
+ const ready=teams.filter(t=>['WorldTour','ProTeam'].includes(t.category)&&t.eligible.filter(r=>!available.has(r.pcmId)).length>=7);
+ const wt=ready.filter(t=>t.category==='WorldTour').map(t=>legendPrestigePlan(t,race,races,context));
+ const pro=ready.filter(t=>t.category==='ProTeam').map(t=>legendPrestigePlan(t,race,races,context)).sort((a,b)=>b.fit-a.fit||Number(a.teamId)-Number(b.teamId));
+ const plans=[...wt,...pro];
+ if(plans.length<20)throw Error('Servono almeno 20 squadre con 7 ciclisti disponibili');
+ return plans.slice(0,20);
+}
+// Only the confirmed valid field becomes a race. A draft can have incomplete slots.
+export function legendDraftValid(teams,draft){
+ if(!Array.isArray(draft)||draft.length!==20)return false;
+ const seen=new Set(),riderIds=new Set();
+ return draft.every(slot=>{
+  const t=teams.find(t=>t.id===slot?.teamId);
+  if(!legendClubEligible(t)||seen.has(t.id)||!Array.isArray(slot.riderIds)||slot.riderIds.length>7)return false;
+  seen.add(t.id);
+  return slot.riderIds.every(id=>{
+   if(riderIds.has(id)||!t.eligible.some(r=>r.pcmId===id))return false;
+   riderIds.add(id);return true;
   });
  });
 }

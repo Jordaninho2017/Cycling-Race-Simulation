@@ -49,15 +49,25 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     assert page.locator("#legendDraftCount").inner_text().startswith("140 / 140")
     assert page.locator('[id^="legendRoles"] tbody tr').count()==140
     assert page.locator('#legendRoles0 tbody tr').count()==7
-    assert page.evaluate("legendDraft.every(slot=>new Set(slot.riderIds).size===7&&slot.roles.length===7)")
-    # Change one rider, keeping the team quota unchanged.
-    page.evaluate("""()=>{
-      const teams=legendTeams(seasonRead().riders),slot=legendDraft.find(s=>teams.find(t=>t.id===s.teamId).eligible.length>7);
-      const team=teams.find(t=>t.id===slot.teamId);
-      slot.riderIds[0]=team.eligible.find(r=>!slot.riderIds.includes(r.pcmId)).pcmId;
-      legendRosterOpen();
-    }""")
+    assert page.evaluate("legendDraft.every(slot=>new Set(slot.riderIds).size===7)")
+    # Real UI: substitute a WorldTour club with a Continental and recall a protected leader.
+    continental=page.evaluate("legendTeams(seasonRead().riders).find(t=>t.category==='Continental').id")
+    page.locator('#legendSlot0').click()
+    page.get_by_label('Sostituisci squadra 1',exact=True).select_option(continental)
+    assert page.evaluate("legendDraft[0].teamId")==continental
+    ids=page.evaluate("""()=>{const t=legendTeams(seasonRead().riders).find(t=>t.id===legendDraft[0].teamId);
+      const automatic=legendAutomaticTeam(t);return [legendDraft[0].riderIds[0],automatic.restIds[0]||t.eligible.find(r=>!legendDraft[0].riderIds.includes(r.pcmId)).pcmId]}""")
+    team_panel=page.locator('#legendSlot0').locator('..')
+    team_panel.get_by_text('Modifica i convocati',exact=True).click()
+    team_panel.locator(f'input[value="{ids[0]}"]').uncheck()
+    assert page.locator('#legendConfirmButton').is_disabled()
+    team_panel.locator(f'input[value="{ids[1]}"]').check()
+    assert page.locator('#legendConfirmButton').is_enabled()
     chosen=page.evaluate("legendDraft.flatMap(x=>x.riderIds).sort()")
+    page.reload()
+    page.locator('#worldEnter').click()
+    assert page.evaluate("legendDraft.flatMap(x=>x.riderIds).sort()")==chosen
+    assert page.evaluate("legendDraft[0].teamId")==continental
     page.get_by_role("button",name="Conferma e inizia il prologo").click()
     assert page.evaluate("seasonRead().active.riders.map(r=>r.pcmId).sort()")==chosen
     assert page.evaluate("seasonRead().active.riders.every(r=>r.legendRole&&r.legendRoleKey)")
