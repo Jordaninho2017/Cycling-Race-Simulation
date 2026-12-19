@@ -35,6 +35,29 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     page.route("https://**/*",lambda r:r.abort())
     page.route("http://localhost/game*",lambda r:r.fulfill(path=Path("Cycling_Race_Simulation_V1.html"),content_type="text/html"))
     page.goto("http://localhost/game")
+    # Existing 2026 season with prologue and two completed road stages.
+    # Fixture mirrors the pre-Legend Nairne regression, not a real user save.
+    page.evaluate("""()=>{
+     const riders=Array.from({length:60},(_,i)=>({...base[i%base.length],firstcycling_id:i+1,bib:i+1,name:'Test '+i}));
+     const r=riders.map((x,i)=>({...x,energy:65,pts:legacyFinish[i]??0,gpm:0}));
+     const e={done:true,km:120.6,r,finishPointsV354:true,results:r.map((_,i)=>({i,time:i})),sprintHistory:[],logs:[]};
+     for(const [key,kms,scale,title] of [['pts',[10.8,68.2,99.7],[5,3,1],'Traguardo volante'],['gpm',[44.3,75.8,107.3],[5,3,2,1],'GPM · categoria 3']]){
+      kms.forEach((km,j)=>{
+       const rows=scale.map((points,k)=>{const i=j*4+k;r[i][key]+=points;return {i,points}});
+       e.sprintHistory.push({km,rows,title});
+      });
+     }
+     const deck=r.slice(0,40).map(x=>x.bib);
+     const sprintHistory=tduRules.stages[2].events.map(({kind,category,km,points})=>({
+       km,title:kind==='finish'?'Arrivo finale':kind==='sprint'?'Traguardo volante':'GPM · categoria '+category,
+       rows:r.slice(0,kind==='finish'?59:points.length).map((_,i)=>({i,points:points[i]??0}))
+     }));
+     const road2={stage:2,rule:33,deck,decisions:deck.map(bib=>({bib,join:false})),engine:{
+      r,stage:2,startDeck:deck,officialRoad:true,index:26,results:e.results.slice(0,59),groups:[e.results.slice(0,59).map(x=>x.i)],out:[59],done:true,km:148.1,sprintHistory}};
+     const active={id:'tdu-2026',riders,results:Object.fromEntries(riders.map(r=>[r.bib,{seconds:200+r.bib}])),road1:{engine:e},road2};
+     seasonWrite({schema:1,year:2026,riders:base,archive:[],active});seasonSummary();crsDbSync();
+         }""")
+    prior_rank=page.evaluate("JSON.stringify(crsRankData(seasonRead()))")
     prior=page.evaluate("localStorage.getItem('crs-official-2026')")
     assert prior and page.evaluate("!crsIsLegend&&seasonRead().riders.length>0")
     page.select_option("#worldSeason","legends")
@@ -196,6 +219,18 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
       crsRoadEngineOpen();
     }""")
     assert page.evaluate("""()=>s.stage===2&&s.r.every(r=>r.team===seasonRead().active.riders.find(a=>a.bib===r.bib).team)""")
+    assert page.evaluate("localStorage.getItem('crs-official-2026')")==prior
+    # Round-trip through homepage picker after saving Legend stage 2.
+    page.evaluate("worldRace(false)")
+    legend_before=page.evaluate("localStorage.getItem('crs-official-legend')")
+    page.select_option("#worldSeason","2026")
+    page.wait_for_url("**/game")
+    assert page.evaluate("localStorage.getItem('crs-official-2026')")==prior
+    assert page.evaluate("JSON.stringify(crsRankData(seasonRead()))")==prior_rank
+    assert page.evaluate("seasonRead().active.road2.engine.done")
+    page.select_option("#worldSeason","legends")
+    page.wait_for_url("**/game?season=legend")
+    assert page.evaluate("localStorage.getItem('crs-official-legend')")==legend_before
     assert page.evaluate("localStorage.getItem('crs-official-2026')")==prior
     assert not errors,errors
     print("OK Legend import, editable startlist, physical dice, DNS, breakaway, saved race, backup and cross-season isolation")

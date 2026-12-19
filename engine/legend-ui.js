@@ -209,15 +209,17 @@ function legendConfirmStart(){
 }
 function legendHomeInit(){
  if(!crsIsLegend)return;
- document.title='Cycling World V3.58.4 · LEGEND';
+ document.title='Cycling World V3.59 · LEGEND';
  $('card').style.width='min(750px, 90vw)';
- $('worldHome').querySelector('.panel h2').textContent='STAGIONE LEGEND · V3.58.4 (sviluppo)';
+ $('worldHome').querySelector('.panel h2').textContent='STAGIONE LEGEND · V3.59';
  $('worldHome').querySelector('.worldHero p').textContent='LEGEND · 1960–2026';
  const panel=$('worldHome').querySelector('.panel');
  panel.insertAdjacentHTML('beforeend','<div class="toolbar"><button id="legendImportButton" onclick="document.getElementById(&quot;legendArchiveInput&quot;).click()">Importa archivio Legend</button><button onclick="legendTeamsOpen()">Squadre e categorie</button>'+legendPhotoButton()+'<input id="legendArchiveInput" type="file" accept=".json,application/json" hidden onchange="legendImport(this.files[0])"></div><p id="legendOverview" class="muted"></p><p class="muted">Calendario 2026 parziale: prologo e tappe 1–3 del Tour Down Under configurati. Nazioni ed età reali da verificare.</p>');
  const tiles=[...$('worldHome').querySelectorAll('.worldTile')];
  for(const tile of tiles){
   const title=tile.querySelector('strong')?.textContent;
+  if(title==='Calendario 2026')tile.querySelector('strong').textContent='Calendario Legend';
+  if(title==='Ranking UCI e classifiche')tile.querySelector('strong').textContent='Ranking Legend e classifiche';
   if(title==='Squadre'){tile.disabled=false;tile.onclick=legendTeamsOpen;tile.querySelector('small').textContent='CATEGORIE PROVVISORIE'}
   if(title==='Carte evento')tile.hidden=true; // the existing separate lab uses the fixed 2026 test roster
   if(title==='Continua stagione')tile.querySelector('small').textContent='SALVATAGGIO LEGEND';

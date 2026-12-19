@@ -52,3 +52,9 @@ Il profilo deriva dai dati Matsport campionati ogni 500 metri. Segmenti di simul
 
 ### V3.58.4 – Calcolo del prologo leggibile (Legend)
 - Nel lancio e nella conferma: somma PRL + D10 + D10, sottrazione 330 − totale = secondi, tempo in minuti e secondi. Anche l'ultimo arrivato mostra il passaggio intermedio. Formula, salvataggi e risultati invariati. La presentazione 2026 resta quella precedente.
+
+### V3.59 – Versione unica (candidata, in attesa di verifica del backup reale 2026)
+- Selettore UCI 2026 / Legend in cima alla homepage, stesso motore e stesso indirizzo ufficiale previsto. Chiavi di salvataggio, backup protetti, classifiche e archivi foto per stagione restano distinti, mantenendo la chiave storica 2026.
+- Prima della pubblicazione verificare il backup reale 2026 dell'utente; il test Legend non va importato. Per iniziare Legend, importare il catalogo privato e ricaricare la cartella ProCyclistPhoto; non pubblicare l'archivio PCM.
+- Collaudo migrazione: stessa origine, salvataggio di prova creato con V3.57.3 con prologo e due tappe concluse; confronto dati e classifiche dopo apertura V3.59 e cambio stagione. Il collaudo non certifica ancora i dati effettivi dell'utente.
+- Calendario e verifiche storiche restano parziali, come nella V3.58.4. Nessuna regola di gara modificata.
