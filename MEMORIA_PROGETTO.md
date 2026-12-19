@@ -58,3 +58,8 @@ Il profilo deriva dai dati Matsport campionati ogni 500 metri. Segmenti di simul
 - Prima della pubblicazione verificare il backup reale 2026 dell'utente; il test Legend non va importato. Per iniziare Legend, importare il catalogo privato e ricaricare la cartella ProCyclistPhoto; non pubblicare l'archivio PCM.
 - Collaudo migrazione: stessa origine, salvataggio di prova creato con V3.57.3 con prologo e due tappe concluse; confronto dati e classifiche dopo apertura V3.59 e cambio stagione. Il collaudo non certifica ancora i dati effettivi dell'utente.
 - Calendario e verifiche storiche restano parziali, come nella V3.58.4. Nessuna regola di gara modificata.
+
+### V3.59.1 – Conclusione prologo e indicazione tappa
+- Backup reale Legend: 140/140 arrivi, nessun DNS né tappa 1 avviata. La classifica si apre automaticamente al termine del prologo e anche riprendendo un prologo già concluso; pulsante separato e conferma esplicita per passare al DNS di Tanunda.
+- Classifica completa con foto, tempi e distacchi, classifiche di gara e UCI accessibili; punti e regole inalterati. Corretto il titolo delle classifiche in Legend e il riquadro delle tappe, con prologo e Tanunda accessibili dal calendario.
+- Test con entrambi i backup reali: confronto dati, risultati e ranking 2026, esportazione Legend identica all'originale, annullamento/conferma passaggio tappa senza modificare i salvataggi.

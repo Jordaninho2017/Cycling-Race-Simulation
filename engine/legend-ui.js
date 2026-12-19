@@ -209,9 +209,9 @@ function legendConfirmStart(){
 }
 function legendHomeInit(){
  if(!crsIsLegend)return;
- document.title='Cycling World V3.59 · LEGEND';
+ document.title='Cycling World V3.59.1 · LEGEND';
  $('card').style.width='min(750px, 90vw)';
- $('worldHome').querySelector('.panel h2').textContent='STAGIONE LEGEND · V3.59';
+ $('worldHome').querySelector('.panel h2').textContent='STAGIONE LEGEND · V3.59.1';
  $('worldHome').querySelector('.worldHero p').textContent='LEGEND · 1960–2026';
  const panel=$('worldHome').querySelector('.panel');
  panel.insertAdjacentHTML('beforeend','<div class="toolbar"><button id="legendImportButton" onclick="document.getElementById(&quot;legendArchiveInput&quot;).click()">Importa archivio Legend</button><button onclick="legendTeamsOpen()">Squadre e categorie</button>'+legendPhotoButton()+'<input id="legendArchiveInput" type="file" accept=".json,application/json" hidden onchange="legendImport(this.files[0])"></div><p id="legendOverview" class="muted"></p><p class="muted">Calendario 2026 parziale: prologo e tappe 1–3 del Tour Down Under configurati. Nazioni ed età reali da verificare.</p>');

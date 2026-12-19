@@ -137,14 +137,31 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     # Synthetic continuation of the prologue, using the existing formula.
     page.evaluate("""()=>{
       const d=seasonRead(),a=d.active;
-      for(const r of a.riders)if(!a.results[r.bib]){
-       const prl=r.attributes.PRL,total=prl+10;
-       a.results[r.bib]={bib:r.bib,prl,d1:5,d2:5,total,seconds:330-total};
+      const remaining=a.riders.filter(r=>!a.results[r.bib]);
+      for(const r of remaining){
+       const prl=r.attributes.PRL,total=prl+10,result={bib:r.bib,prl,d1:5,d2:5,total,seconds:330-total};
+       if(r===remaining.at(-1))a.pendingPrologue=result;else a.results[r.bib]=result;
       }
       seasonWrite(d);
     }""")
+    page.evaluate("crsTduOpen()")
+    page.get_by_role('button',name='CONFERMA ARRIVO E SALVA').click()
+    assert page.locator('#prologueFinish').is_visible()
+
     assert page.evaluate("(()=>{let x=crsRankData(seasonRead());return !x.originalField&&x.field.every(r=>r.team===seasonRead().active.riders.find(a=>a.bib===r.bib).team)&&x.nations.length===0})()")
-    page.evaluate("crsRoadStart()")
+    # Completed prologue opens the final 140-row results view without writing DNS.
+    completed=page.evaluate("localStorage.getItem('crs-official-legend')")
+    page.evaluate("crsTduOpen()")
+    assert page.locator('#prologueFinish').is_visible()
+    assert page.locator('#prologueFinalTable tbody tr').count()==140
+    assert page.evaluate("!seasonRead().active.dns&&!seasonRead().active.road1")
+    assert page.evaluate("localStorage.getItem('crs-official-legend')")==completed
+    page.locator('#prologueFinish').get_by_role('button',name='Generale',exact=True).click()
+    assert page.locator('#card').is_visible()
+    page.locator('#card').get_by_role('button',name='Chiudi',exact=True).click()
+    page.get_by_role('button',name='PROSEGUI ALLA TAPPA 1 · TANUNDA').click()
+    assert page.locator('#dnsDie').is_visible()
+    assert page.evaluate("localStorage.getItem('crs-official-legend')")==completed
     page.evaluate("dnsRoll(1,40);crsRoadStart(true)")
     page.evaluate("""async()=>{
       for(let j=0;j<40;j++){
